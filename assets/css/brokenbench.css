@@ -169,13 +169,20 @@
 }
 .bb-code pre { margin: 0; padding: .75rem 1rem; background: transparent; color: inherit; font: inherit; }
 .bb-code-name { position: sticky; top: 0; padding: .35rem 1rem; border-bottom: 1px solid var(--ed-rule); background: var(--ed-line); color: var(--ed-comment); }
-.bb-diff { padding: .4rem 0; }
-.bb-diff > div { padding: 0 1rem 0 0; white-space: pre; min-width: max-content; }
-.bb-diff > div > span { display: inline-block; width: 1.75rem; text-align: center; color: var(--ed-gutter); user-select: none; }
+/* One grid column: rows don't wrap, so it's as wide as the longest line
+   (or the box, if wider) and every row's highlight reaches the same edge
+   when the box scrolls sideways. The +/- gutter stays put, painted opaque so
+   scrolled text doesn't show through it. */
+.bb-diff { display: grid; padding: .4rem 0; }
+.bb-diff > div { padding: 0 1rem 0 0; white-space: pre; }
+.bb-diff > div > span {
+  position: sticky; left: 0; display: inline-block; width: 1.75rem; text-align: center;
+  background: var(--ed-bg); color: var(--ed-gutter); user-select: none;
+}
 .bb-d-add { background: var(--ed-add-bg); color: var(--ed-add); }
-.bb-d-add > span { color: var(--ed-add) !important; }
+.bb-d-add > span { color: var(--ed-add) !important; background: linear-gradient(var(--ed-add-bg), var(--ed-add-bg)) var(--ed-bg); }
 .bb-d-del { background: var(--ed-del-bg); color: var(--ed-del); }
-.bb-d-del > span { color: var(--ed-del) !important; }
+.bb-d-del > span { color: var(--ed-del) !important; background: linear-gradient(var(--ed-del-bg), var(--ed-del-bg)) var(--ed-bg); }
 .bb-d-ctx { color: var(--ed-fg); opacity: .75; }
 .bb-d-hunk { padding: .35rem 1.75rem !important; color: var(--ed-comment); font-style: italic; }
 .bb-d-hunk:not(:first-child) { border-top: 1px dashed var(--ed-rule); margin-top: .35rem; }
