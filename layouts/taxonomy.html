@@ -5,6 +5,6 @@
   {{- end -}}
   {{ partial "blog/shell.html" (dict
     "page" . "title" .Title "intro" .Description "label" "TAGS"
-    "links" (partial "blog/links.html" (dict "pages" (site.GetPage "/blog").Pages))
+    "links" (partial "blog/links.html" (dict "page" . "pages" (site.GetPage "/blog").Pages))
     "body" ($body | safeHTML)) }}
 {{ end }}

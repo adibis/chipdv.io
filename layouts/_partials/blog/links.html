@@ -1,5 +1,8 @@
-{{- /* Post count, then the blog's other ways in. */ -}}
+{{- /* Post count, then the blog's other ways in, leaving out the page
+     already open. */ -}}
 {{- $n := len .pages -}}
+{{- $blog := site.GetPage "/blog" -}}
 <span>{{ $n }} {{ cond (eq $n 1) "post" "posts" }}</span>
-{{- with site.GetPage "/tags" }}<a href="{{ .RelPermalink }}">Tags</a>{{ end }}
-{{- with site.GetPage "/blog" }}{{ with .OutputFormats.Get "rss" }}<a href="{{ .RelPermalink }}">RSS</a>{{ end }}{{ end }}
+{{- with $blog }}{{ if ne $.page . }}<a href="{{ .RelPermalink }}">All posts</a>{{ end }}{{ end }}
+{{- with site.GetPage "/tags" }}{{ if ne $.page . }}<a href="{{ .RelPermalink }}">Tags</a>{{ end }}{{ end }}
+{{- with $blog }}{{ with .OutputFormats.Get "rss" }}<a href="{{ .RelPermalink }}">RSS</a>{{ end }}{{ end }}
