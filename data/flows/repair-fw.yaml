@@ -1,0 +1,209 @@
+title: "Repair and continue, under firmware"
+diagram: blog/flow-repair-fw
+play: "Play the boot"
+description: >-
+  Boot firmware writes CTRL and THRESH over the bus, polls STATUS.ready and
+  writes DATA. Without a checker the two configuration bugs turn into a hang
+  that names no register. A checker on the bus names CTRL at the write that
+  failed; with +REPAIR it also fixes each register through the backdoor, the
+  boot completes, and the run fails with all three listed.
+steps:
+  - scene: "No checker"
+    caption: >-
+      Firmware writes 'h07 to CTRL at address 'h00: enable, mode 3. It's a
+      raw bus transaction. No register model is involved, so nothing
+      predicts or checks the value.
+    lit: [block-fw, block-drv]
+    travel: arrow-fw-drv
+    token: "WR 'h00 'h07"
+    state: &f0
+      label: "Boot, +UVM_MAX_QUIT_COUNT=1"
+      fields:
+        - [CTRL flops, "'h00"]
+        - [THRESH flops, "'h00"]
+        - [STATUS.ready, "0"]
+        - [Repairs, "none"]
+        - [Run, "booting"]
+
+  - caption: >-
+      The decode logic drops the upper mode bit, and CTRL holds 'h03. The
+      firmware doesn't read it back. Boot code rarely does.
+    lit: [block-drv, block-dec, block-flops]
+    travel: arrow-drv-dec
+    token: "'h07"
+    state:
+      label: "Boot, +UVM_MAX_QUIT_COUNT=1"
+      fields:
+        - [CTRL flops, "'h03"]
+        - [THRESH flops, "'h00"]
+        - [STATUS.ready, "0"]
+        - [Repairs, "none"]
+        - [Run, "booting"]
+
+  - caption: >-
+      THRESH gets 'h05. The block is already enabled, so it ignores the
+      write. That's a second bug, and nothing notices this one either.
+    lit: [block-fw, block-dec, block-flops]
+    travel: arrow-drv-dec
+    token: "WR 'h04 'h05"
+    state: &f1
+      label: "Boot, +UVM_MAX_QUIT_COUNT=1"
+      fields:
+        - [CTRL flops, "'h03"]
+        - [THRESH flops, "'h00"]
+        - [STATUS.ready, "0"]
+        - [Repairs, "none"]
+        - [Run, "booting"]
+
+  - predict: >-
+      Firmware now polls STATUS.ready. What does it see?
+    caption: >-
+      Zero, every time. Ready needs mode 3 and a non-zero threshold, and
+      neither write landed. After 50 polls the firmware's watchdog fires
+      `FW_HANG` at 1,050 ns.
+    lit: [block-dec, block-drv, block-fw]
+    travel: arrow-dec-drv
+    token: "ready = 0"
+    state:
+      label: "Boot, +UVM_MAX_QUIT_COUNT=1"
+      fields:
+        - [CTRL flops, "'h03"]
+        - [THRESH flops, "'h00"]
+        - [STATUS.ready, "0, 50 times"]
+        - [Repairs, "none"]
+        - [Run, "FW_HANG at 1,050 ns"]
+
+  - predict: >-
+      Which register does the hang point to?
+    caption: >-
+      None. Either bug alone would cause this hang, and the report is a poll
+      loop timing out, a thousand nanoseconds after the cause. Debug starts
+      at the poll and works backward through a waveform.
+    lit: [block-fw]
+    state:
+      label: "Boot, +UVM_MAX_QUIT_COUNT=1"
+      fields:
+        - [CTRL flops, "'h03"]
+        - [THRESH flops, "'h00"]
+        - [STATUS.ready, "0, 50 times"]
+        - [Repairs, "none"]
+        - [Run, "FW_HANG: no register named"]
+
+  - scene: "A checker on the bus"
+    caption: >-
+      Same boot, with a monitor and a checker added. The monitor watches the
+      bus pins and sees the CTRL write go by.
+    lit: [block-drv, block-mon]
+    travel: arrow-drv-mon
+    token: "WR CTRL 'h07"
+    state: &f2
+      label: "Boot, +UVM_MAX_QUIT_COUNT=1"
+      fields:
+        - [CTRL flops, "'h03"]
+        - [THRESH flops, "'h00"]
+        - [STATUS.ready, "0"]
+        - [Repairs, "none"]
+        - [Run, "booting"]
+
+  - caption: >-
+      It publishes the write on the next falling edge, once the DUT has
+      clocked it in, so whatever the register holds now is what the write
+      left behind.
+    lit: [block-mon, block-chk]
+    travel: arrow-mon-chk
+    token: "CTRL 'h07"
+    state: *f2
+
+  - caption: >-
+      The checker finds CTRL in the register model's address map and peeks
+      it through the backdoor: 'h03. Only RW fields count in the comparison,
+      because read-only and write-1-to-clear bits never hold what was written.
+    lit: [block-chk, block-bd, block-flops]
+    travel: arrow-chk-bd
+    token: "peek: 'h03"
+    state: *f2
+
+  - caption: >-
+      'h03 isn't 'h07, so the checker raises `CSR_MISMATCH`: "CTRL: wrote
+      0x07, register holds 0x03". With no catcher registered it counts, and
+      the run ends at 30 ns. The hang is gone, and the report names the
+      register at the write that failed.
+    lit: [block-chk, block-server]
+    travel: arrow-chk-catcher
+    token: "UVM_ERROR"
+    state:
+      label: "Boot, +UVM_MAX_QUIT_COUNT=1"
+      fields:
+        - [CTRL flops, "'h03"]
+        - [THRESH flops, "'h00"]
+        - [STATUS.ready, "0"]
+        - [Repairs, "none"]
+        - [Run, "ends at 30 ns: CTRL named"]
+
+  - scene: "Checker and +REPAIR"
+    caption: >-
+      With `+REPAIR`, the same `CSR_MISMATCH` goes to the catcher, which
+      demotes it to a warning and keeps it in the list. The quit count stays
+      at zero.
+    lit: [block-chk, block-catcher, block-server]
+    travel: arrow-catcher-server
+    token: "UVM_WARNING"
+    state: &f3
+      label: "Boot, +UVM_MAX_QUIT_COUNT=1"
+      fields:
+        - [CTRL flops, "'h03"]
+        - [THRESH flops, "'h00"]
+        - [STATUS.ready, "0"]
+        - [Repairs, "CTRL"]
+        - [Run, "booting"]
+
+  - caption: >-
+      The checker pokes the RW bits that were written into CTRL through the
+      backdoor. The firmware's next transaction sees a CTRL that holds 'h07,
+      as the write intended.
+    lit: [block-chk, block-bd, block-flops]
+    travel: arrow-bd-flops
+    token: "poke 'h07"
+    state:
+      label: "Boot, +UVM_MAX_QUIT_COUNT=1"
+      fields:
+        - [CTRL flops, "'h07 (repaired)"]
+        - [THRESH flops, "'h00"]
+        - [STATUS.ready, "0"]
+        - [Repairs, "CTRL"]
+        - [Run, "booting"]
+
+  - predict: >-
+      THRESH is written next, and the bug is still in the RTL. Does the
+      firmware hang this time?
+    caption: >-
+      No. The checker catches THRESH at 50 ns and repairs it the same way.
+      Ready rises, and the firmware's poll sees it at 90 ns.
+    lit: [block-dec, block-drv, block-fw]
+    travel: arrow-dec-drv
+    token: "ready = 1"
+    state:
+      label: "Boot, +UVM_MAX_QUIT_COUNT=1"
+      fields:
+        - [CTRL flops, "'h07 (repaired)"]
+        - [THRESH flops, "'h05 (repaired)"]
+        - [STATUS.ready, "1 at 90 ns"]
+        - [Repairs, "CTRL, THRESH"]
+        - [Run, "booting"]
+
+  - caption: >-
+      DATA is written 'hA5 and lands as 'hA4. That's the third bug, repaired
+      at 110 ns, and the boot sequence completes. Then `report_phase` lists
+      all three in one `CSR_REPAIR_SUMMARY` error, and the run fails.
+    lit: [block-catcher, block-summary, block-server]
+    travel: arrow-summary-server
+    token: "UVM_ERROR"
+    state:
+      label: "Boot, +UVM_MAX_QUIT_COUNT=1"
+      fields:
+        - [CTRL flops, "'h07 (repaired)"]
+        - [THRESH flops, "'h05 (repaired)"]
+        - [STATUS.ready, "1"]
+        - [Repairs, "CTRL, THRESH, DATA"]
+        - [Run, "boot completes, run fails"]
+    chapter: /csr/waiver-manager

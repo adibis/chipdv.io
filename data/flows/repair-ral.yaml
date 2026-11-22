@@ -1,0 +1,201 @@
+title: "Repair and continue, through the register model"
+diagram: blog/flow-repair-ral
+play: "Play the repair"
+description: >-
+  csr_test writes CTRL, THRESH and DATA through the register model and
+  checks each with mirror(). Strict, the first mismatch hits the quit limit
+  and the other two bugs stay hidden. With +REPAIR, a report catcher turns
+  each mismatch into a warning, the backdoor puts the intended value in
+  place, the test reaches STATUS.ready, and report_phase fails the run with
+  all three repairs listed.
+steps:
+  - scene: "Strict"
+    caption: >-
+      The test calls `write_checked(CTRL, 'h07)`: enable, mode 3. It starts
+      with an ordinary frontdoor `write()`, and auto-prediction sets the
+      mirror to 'h07 as the write completes.
+    lit: [block-test, block-reg]
+    travel: arrow-test-reg
+    token: "write 'h07"
+    state: &s0
+      label: "Run with +UVM_MAX_QUIT_COUNT=1"
+      fields:
+        - [CTRL flops, "'h00"]
+        - [THRESH flops, "'h00"]
+        - [DATA flops, "'h00"]
+        - [Quit count, "0 of 1"]
+        - [Repairs, "none"]
+    chapter: /csr/ral-fundamentals
+
+  - caption: >-
+      The write reaches the block, and the decode logic drops the upper mode
+      bit. The flops hold 'h03: enabled, but in mode 1.
+    lit: [block-drv, block-dec, block-flops]
+    travel: arrow-drv-dec
+    token: "'h07"
+    state: &s1
+      label: "Run with +UVM_MAX_QUIT_COUNT=1"
+      fields:
+        - [CTRL flops, "'h03"]
+        - [THRESH flops, "'h00"]
+        - [DATA flops, "'h00"]
+        - [Quit count, "0 of 1"]
+        - [Repairs, "none"]
+
+  - caption: >-
+      `mirror(status, UVM_CHECK)` reads CTRL back through the front door.
+      The value returned, 'h03, doesn't match the mirror's 'h07, so
+      `uvm_reg` raises a `UVM_ERROR` under the ID `RegModel`.
+    lit: [block-reg, block-drv]
+    travel: arrow-drv-reg
+    token: "read 'h03"
+    state: *s1
+
+  - predict: >-
+      No catcher is registered and the quit limit is 1. What happens to the
+      run?
+    caption: >-
+      The error reaches the report server as an error and counts. One of
+      one: the run ends at 50 ns. THRESH and DATA are never written, so their
+      two bugs stay hidden until CTRL is fixed and the test is run again.
+    lit: [block-reg, block-server]
+    state:
+      label: "Run with +UVM_MAX_QUIT_COUNT=1"
+      fields:
+        - [CTRL flops, "'h03"]
+        - [THRESH flops, "never written"]
+        - [DATA flops, "never written"]
+        - [Quit count, "1 of 1: run ends"]
+        - [Repairs, "none"]
+
+  - scene: "With +REPAIR"
+    caption: >-
+      Same test, same bug, with `+REPAIR`. The test has registered
+      `repair_catcher`, which sees every report before the server does. The
+      mismatch error goes to the catcher first.
+    lit: [block-reg, block-catcher]
+    travel: arrow-reg-catcher
+    token: "UVM_ERROR"
+    state: *s1
+
+  - caption: >-
+      The catcher matches the ID and the mismatch message, keeps the message
+      in its list, and lowers the severity to warning. With the action left
+      alone, UVM gives the report a warning's default action: display it,
+      don't count it.
+    lit: [block-catcher, block-server]
+    travel: arrow-catcher-server
+    token: "UVM_WARNING"
+    state: &s2
+      label: "Run with +UVM_MAX_QUIT_COUNT=1"
+      fields:
+        - [CTRL flops, "'h03"]
+        - [THRESH flops, "'h00"]
+        - [DATA flops, "'h00"]
+        - [Quit count, "0 of 1"]
+        - [Repairs, "CTRL"]
+
+  - predict: >-
+      The run survived, but CTRL still holds 'h03. How does the test know,
+      and what does it do?
+    caption: >-
+      The failed check also updated the mirror to what the hardware returned,
+      so the mirror reads 'h03, not the 'h07 the test asked for. The test
+      sees that and calls `poke()` with the value it wanted.
+    lit: [block-test, block-reg, block-bd]
+    travel: arrow-reg-bd
+    token: "poke 'h07"
+    state: *s2
+
+  - caption: >-
+      The backdoor writes the flops directly, with no bus transfer. CTRL now
+      holds what the test wrote, and the test goes on as if the write had
+      landed.
+    lit: [block-bd, block-flops]
+    travel: arrow-bd-flops
+    token: "'h07"
+    state: &s3
+      label: "Run with +UVM_MAX_QUIT_COUNT=1"
+      fields:
+        - [CTRL flops, "'h07 (repaired)"]
+        - [THRESH flops, "'h00"]
+        - [DATA flops, "'h00"]
+        - [Quit count, "0 of 1"]
+        - [Repairs, "CTRL"]
+
+  - caption: >-
+      THRESH is written next, 'h05, and the block ignores it because it's
+      already enabled. The same check fails at 90 ns, the catcher demotes it,
+      and the backdoor puts 'h05 in place.
+    lit: [block-dec, block-catcher, block-bd, block-flops]
+    travel: arrow-bd-flops
+    token: "THRESH 'h05"
+    state:
+      label: "Run with +UVM_MAX_QUIT_COUNT=1"
+      fields:
+        - [CTRL flops, "'h07 (repaired)"]
+        - [THRESH flops, "'h05 (repaired)"]
+        - [DATA flops, "'h00"]
+        - [Quit count, "0 of 1"]
+        - [Repairs, "CTRL, THRESH"]
+
+  - caption: >-
+      With CTRL and THRESH as intended, STATUS.ready rises and the test's poll
+      sees it at 110 ns. The strict run never got this far.
+    lit: [block-dec, block-drv]
+    travel: arrow-dec-drv
+    token: "ready = 1"
+    state:
+      label: "Run with +UVM_MAX_QUIT_COUNT=1"
+      fields:
+        - [CTRL flops, "'h07 (repaired)"]
+        - [THRESH flops, "'h05 (repaired)"]
+        - [DATA flops, "'h00"]
+        - [Quit count, "0 of 1"]
+        - [Repairs, "CTRL, THRESH"]
+
+  - caption: >-
+      DATA is written 'hA5 and lands as 'hA4, with bit 0 dropped. That's the
+      third bug, caught and repaired the same way at 150 ns, and the test
+      finishes.
+    lit: [block-dec, block-catcher, block-bd, block-flops]
+    travel: arrow-bd-flops
+    token: "DATA 'hA5"
+    state: &s4
+      label: "Run with +UVM_MAX_QUIT_COUNT=1"
+      fields:
+        - [CTRL flops, "'h07 (repaired)"]
+        - [THRESH flops, "'h05 (repaired)"]
+        - [DATA flops, "'hA5 (repaired)"]
+        - [Quit count, "0 of 1"]
+        - [Repairs, "CTRL, THRESH, DATA"]
+
+  - scene: "End of test"
+    caption: >-
+      `report_phase` runs after the test is done. It takes the catcher's
+      list, three entries, and builds one message from it.
+    lit: [block-catcher, block-summary]
+    travel: arrow-catcher-summary
+    token: "3 repairs"
+    state: *s4
+
+  - predict: >-
+      Every write was repaired and the test ran to the end. Does the run
+      pass?
+    caption: >-
+      No. `report_phase` raises one `UVM_ERROR`, `CSR_REPAIR_SUMMARY`,
+      listing all three registers. It's the last report of the run, so
+      there's nothing left for the quit limit to cut short. Three bugs from
+      one run, each one a ticket to burn down.
+    lit: [block-summary, block-server]
+    travel: arrow-summary-server
+    token: "UVM_ERROR"
+    state:
+      label: "Run with +UVM_MAX_QUIT_COUNT=1"
+      fields:
+        - [CTRL flops, "'h07 (repaired)"]
+        - [THRESH flops, "'h05 (repaired)"]
+        - [DATA flops, "'hA5 (repaired)"]
+        - [Quit count, "1 of 1: run fails"]
+        - [Repairs, "3, listed in one error"]
+    chapter: /csr/waiver-manager
