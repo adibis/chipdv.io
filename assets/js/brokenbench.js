@@ -152,12 +152,18 @@
     if (btn && actions[btn.dataset.action]) actions[btn.dataset.action](btn, e);
   });
 
-  // Where runs build: the chipdv.io server, or a runner on the visitor's own
-  // machine. Only probed once chosen, so no visitor is asked about local
-  // network access unless they opt in.
+  // Where runs build: in this tab on Xezim (the default, for exercises that
+  // grade the same there), the chipdv.io server, or a runner on the
+  // visitor's own machine. The local runner is only probed once chosen, so no
+  // visitor is asked about local network access unless they opt in. Only
+  // picking the server where the browser was on offer opts out of the
+  // browser: picking it on an exercise without one says nothing about it.
+  const engine = data.browser && data.browser.checker ? data.browser : null;
   const whereSelect = root.querySelector("[data-change=where]");
-  whereSelect.value = store.get("bb:where") === "local" ? "local" : "server";
+  whereSelect.value = store.get("bb:where") === "local" ? "local"
+    : engine && store.get("bb:browser") !== "off" ? "browser" : "server";
   const onMachine = () => !override && whereSelect.value === "local";
+  const inBrowser = () => !override && engine && whereSelect.value === "browser";
   const api = () => override || (local || onMachine() ? LOCAL_RUNNER : data.api);
   const setup = root.querySelector(".bb-setup");
   const SETUP_TEXT = {
@@ -226,12 +232,13 @@
   function setWhere(where) {
     whereSelect.value = where;
     store.set("bb:where", where);
+    if (engine && where !== "local") store.set("bb:browser", where === "browser" ? "on" : "off");
     event("bb_where", { where });
     if (onMachine()) checkLocal();
     else { hideSetup(); out.hidden = true; }
   }
   whereSelect.addEventListener("change", () => setWhere(whereSelect.value));
-  setup.querySelector("[data-action=use-server]").addEventListener("click", () => setWhere("server"));
+  setup.querySelector("[data-action=use-server]").addEventListener("click", () => setWhere(engine ? "browser" : "server"));
   const copyBtn = setup.querySelector("[data-action=copy-setup]");
   copyBtn.addEventListener("click", async () => {
     try {
@@ -275,7 +282,12 @@
       let text = "Compiling and running";
       let note = "";
       if (cur) {
-        if (cur.stage === "queued") {
+        if (cur.stage === "loading") {
+          text = "Loading the simulator into this tab";
+          note = "Once per visit: later runs start straight away.";
+        } else if (cur.stage === "running") {
+          text = "Compiling and running in this browser";
+        } else if (cur.stage === "queued") {
           text = `Waiting for a build slot · ${cur.ahead} ${cur.ahead === 1 ? "run" : "runs"} ahead of you`;
           note = "One build runs at a time. Unchanged starter code and solutions come back instantly.";
         } else if (cur.stage === "compiling") {
@@ -292,15 +304,16 @@
       show("busy", `${text} · ${clock(now - t0)}`, "");
       if (!cur) return;
       progressEl.hidden = false;
-      const steps = [...(queued ? [["queued", "Wait for a slot"]] : []),
-        ["compiling", "Compile"], ["simulating", "Simulate"]];
+      const steps = cur.stage === "loading" || cur.stage === "running"
+        ? [["loading", "Load the simulator"], ["running", "Compile and run"]]
+        : [...(queued ? [["queued", "Wait for a slot"]] : []), ["compiling", "Compile"], ["simulating", "Simulate"]];
       const at = steps.findIndex(([k]) => k === cur.stage);
       progressEl.querySelector(".bb-steps").innerHTML = steps.map(([, label], i) =>
         `<li class="${i < at ? "is-done" : i === at ? "is-now" : ""}">${label}</li>`).join("");
       const meter = progressEl.querySelector(".bb-meter");
       const timed = cur.stage !== "queued" && cur.usual;
       meter.classList.toggle("is-unknown", cur.stage !== "queued" && !cur.usual);
-      meter.hidden = cur.stage === "queued";
+      meter.hidden = cur.stage === "queued" || cur.stage === "loading";
       meter.firstElementChild.style.width = timed
         ? `${Math.min(95, 100 * (now - since) / (cur.usual * 1000))}%` : "";
       progressEl.querySelector(".bb-progress-note").textContent = note;
@@ -340,6 +353,66 @@
     return result;
   }
 
+  // A run in this tab, graded the way the runner grades: the checker's PASS
+  // line carries a tag only this run knows, and Xezim's compile diagnostics
+  // are a compile error. The worker is kept between runs so the engine loads
+  // once; one that runs too long is terminated and replaced.
+  const BROWSER_RUN_LIMIT = 60;
+  let worker = null;
+  let uvmText = null;
+  async function runInBrowser(progress) {
+    const base = new URL(engine.engine, location.href).href;
+    const tag = "bb" + Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("") + ":";
+    const files = [];
+    if (engine.uvm) {
+      uvmText = uvmText || await (await fetch(base + "uvm_pkg.svh")).text();
+      // As a .sv source: Xezim treats a .svh file as an include, not a unit to compile.
+      files.push({ path: "uvm_pkg.sv", contents: uvmText });
+    }
+    for (const s of engine.support) files.push({ path: s.name, contents: s.code });
+    files.push({ path: engine.file,
+      contents: editor.getValue().trimEnd() + "\n\n" + engine.checker.replace('"PASS:', `"${tag}PASS:`) });
+    worker = worker || new Worker(engine.worker, { type: "module" });
+    const w = worker;
+    const reply = await new Promise((resolve) => {
+      let timer = null;
+      const stop = (msg) => { clearTimeout(timer); w.onmessage = w.onerror = null; resolve(msg); };
+      w.onmessage = (e) => {
+        if (e.data.stage) {
+          progress.stage({ stage: e.data.stage });
+          if (e.data.stage === "running") {
+            timer = setTimeout(() => {
+              w.terminate();
+              worker = null;
+              stop({ timeout: true });
+            }, BROWSER_RUN_LIMIT * 1000);
+          }
+        } else stop(e.data);
+      };
+      w.onerror = (e) => { worker = null; stop({ error: e.message || "The simulator stopped." }); };
+      w.postMessage({ base, files, top: "top", plusargs: ["+seed=1"], maxTimeNs: 10000000 });
+    });
+    if (reply.timeout) {
+      return { status: "timeout", seconds: BROWSER_RUN_LIMIT, output: `Ran longer than ${BROWSER_RUN_LIMIT} s in this browser and was stopped.` };
+    }
+    if (reply.error) throw new Error(reply.error);
+    const r = reply.result;
+    const seconds = Math.round(reply.seconds * 10) / 10;
+    const errors = (r.diagnostics || []).filter((d) => d.severity === "error");
+    const compile = errors.filter((d) => d.code === "XEZIM_COMPILE");
+    if (compile.length) {
+      return { status: "compile_error", seconds, output: compile.map((d) => d.message).join("\n").split(tag).join("") };
+    }
+    const stdout = r.stdout || "";
+    const passed = !r.sawFatal && ("\n" + stdout).includes("\n" + tag + "PASS:");
+    let output = stdout.split(tag).join("").trim();
+    if (!passed && !r.sawFatal) {
+      output += "\n\nFAIL: the simulation ended before the checker printed PASS (a UVM_FATAL or a $finish ends it early).";
+    }
+    for (const d of errors) output += "\n" + d.message;
+    return { status: passed ? "pass" : "fail", seconds, output };
+  }
+
   async function run() {
     if (busy || runBtn.disabled) return;
     if (onMachine() && !(await checkLocal())) return;
@@ -348,6 +421,11 @@
     runBtn.classList.add("is-busy");
     const progress = tracker();
     try {
+      if (inBrowser()) {
+        const body = await runInBrowser(progress);
+        progress.stop();
+        return report(body, "browser");
+      }
       const r = await fetch(api() + "/run", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Accept": "application/x-ndjson, application/json" },
@@ -369,25 +447,14 @@
         event("bb_run", { status: r.status === 429 ? "refused" : "error" });
         return show("error", body.error || `The runner answered ${r.status}.`, "");
       }
-      event("bb_run", { status: body.status, seconds: body.seconds, cached: !!body.cached,
-        where: onMachine() ? "local" : "server" });
-      const head = document.createDocumentFragment();
-      head.append(`${labels[body.status] || body.status} · ${body.cached ? "prebuilt result" : body.seconds + " s"}`);
-      if (body.status === "pass") {
-        if (!solved.has(data.slug)) event("bb_solved", { seconds: body.seconds });
-        solved.add(data.slug);
-        store.set(solvedKey, JSON.stringify([...solved]));
-        markSolved();
-      }
-      if (body.status === "pass" && data.next) {
-        const a = document.createElement("a");
-        a.href = data.next;
-        a.textContent = "Next exercise →";
-        head.append(" ", a);
-      }
-      show(body.status, head, body.output);
+      report(body, onMachine() ? "local" : "server");
     } catch (e) {
       progress.stop();
+      if (inBrowser()) {
+        event("bb_run", { status: "error", where: "browser" });
+        show("error", `The simulator in this browser failed: ${e.message}. Choose "Run on chipdv.io" to use the server instead.`, "");
+        return;
+      }
       event("bb_run", { status: "unreachable" });
       if (onMachine()) checkLocal();
       else show("error", `Can't reach the runner at ${api()}.`, "");
@@ -396,6 +463,26 @@
       runBtn.disabled = false;
       runBtn.classList.remove("is-busy");
     }
+  }
+
+  // Shows a run's result, from whichever place built it.
+  function report(body, where) {
+    event("bb_run", { status: body.status, seconds: body.seconds, cached: !!body.cached, where });
+    const head = document.createDocumentFragment();
+    head.append(`${labels[body.status] || body.status} · ${body.cached ? "prebuilt result" : body.seconds + " s"}${where === "browser" ? " in this browser" : ""}`);
+    if (body.status === "pass") {
+      if (!solved.has(data.slug)) event("bb_solved", { seconds: body.seconds });
+      solved.add(data.slug);
+      store.set(solvedKey, JSON.stringify([...solved]));
+      markSolved();
+    }
+    if (body.status === "pass" && data.next) {
+      const a = document.createElement("a");
+      a.href = data.next;
+      a.textContent = "Next exercise →";
+      head.append(" ", a);
+    }
+    show(body.status, head, body.output);
   }
 
   // A visitor who chose their own machine last time sees straight away
