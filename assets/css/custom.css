@@ -766,10 +766,10 @@ nav button {
 .bb-d4 { --diff: #ea580c; } .bb-d5 { --diff: #dc2626; }
 .dark .bb-d1 { --diff: #4ade80; } .dark .bb-d2 { --diff: #a3e635; } .dark .bb-d3 { --diff: #facc15; }
 .dark .bb-d4 { --diff: #fb923c; } .dark .bb-d5 { --diff: #f87171; }
-.bb-diff { display: inline-flex; align-items: center; gap: .35rem; margin-right: .75rem; white-space: nowrap; }
-.bb-diff-dots { display: inline-flex; gap: 2px; }
-.bb-diff-dots i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--diff); opacity: .45; }
-.bb-diff-dots i.on { background: var(--diff); opacity: 1; }
+.bb-difficulty { display: inline-flex; align-items: center; gap: .35rem; margin-right: .75rem; white-space: nowrap; }
+.bb-difficulty-dots { display: inline-flex; gap: 2px; }
+.bb-difficulty-dots i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--diff); opacity: .45; }
+.bb-difficulty-dots i.on { background: var(--diff); opacity: 1; }
 .bb-landing-tracks {
   display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.5rem;
   font: .75rem var(--font-mono); letter-spacing: .04em; color: #737373;
