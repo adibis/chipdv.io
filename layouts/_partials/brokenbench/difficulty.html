@@ -1,0 +1,5 @@
+{{- /* An exercise's difficulty, 1-5, as five dots in its level's colour. From
+     manifest.toml's `difficulty`, which only the interview exercises carry. */ -}}
+<span class="bb-diff bb-d{{ . }}">Difficulty: <span class="bb-diff-dots" role="img" aria-label="{{ . }} of 5" title="{{ . }} of 5">
+  {{- range seq 5 }}<i{{ if le . $ }} class="on"{{ end }}></i>{{ end -}}
+</span></span>

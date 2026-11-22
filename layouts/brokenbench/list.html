@@ -1,11 +1,14 @@
 {{ define "main" }}
-{{- /* brokenbench's landing page: the introduction, one way in, and the full list. The
-     button opens the first exercise when the exercise pages are built
-     (drafts until the runner is deployed), and the repository otherwise. */ -}}
+{{- /* brokenbench's landing page: the introduction, two ways in, and the
+     full list. Learn opens the first learn/ exercise and Launch exercises
+     the first interview one, when the exercise pages are built (drafts
+     until the runner is deployed); otherwise one button opens the
+     repository. */ -}}
 {{- $all := hugo.Data.brokenbench.exercises -}}
 {{- $tracks := hugo.Data.brokenbench.tracks -}}
 {{- $walkmap := hugo.Data.brokenbench.walks | default dict -}}
-{{- $first := site.GetPage (printf "/projects/brokenbench/%s" (index $all 0).slug) -}}
+{{- $learn := site.GetPage (printf "/projects/brokenbench/%s" (index (where $all "track" "learn") 0).slug) -}}
+{{- $first := site.GetPage (printf "/projects/brokenbench/%s" (index (where $all "track" "ne" "learn") 0).slug) -}}
 <div class="hx:mx-auto hx:flex hextra-max-page-width">
   <article class="hx:w-full hx:break-words hx:flex hx:min-h-[calc(100vh-var(--navbar-height))] hx:min-w-0 hx:justify-center hx:pb-8">
     <main id="content" class="hx:w-full hx:min-w-0 hextra-max-content-width hx:px-6 hx:pt-4 hx:md:px-12">
@@ -15,6 +18,7 @@
         <div class="content">{{ .Content }}</div>
         <div class="bb-landing-actions">
           {{- with $first }}
+          {{- with $learn }}<a class="bb-launch bb-launch-learn" href="{{ .RelPermalink }}">Learn <span aria-hidden="true">&rarr;</span></a>{{ end }}
           <a class="bb-launch" href="{{ .RelPermalink }}">Launch exercises <span aria-hidden="true">&rarr;</span></a>
           <a class="bb-landing-alt" href="{{ $.Params.github }}">Source on GitHub</a>
           {{- else }}
@@ -36,7 +40,7 @@
             {{- $page := site.GetPage (printf "/projects/brokenbench/%s" .slug) }}
             <li><a href="{{ with $page }}{{ .RelPermalink }}{{ else }}{{ $.Params.github }}/blob/master/{{ .path }}{{ end }}" data-slug="{{ .slug }}">
               <span class="bb-index-title">{{ .title | markdownify }}</span>
-              <span class="bb-index-tags">{{ with index $walkmap .slug }}<span class="bb-walk-mark">walk</span> {{ end }}{{ delimit .tags " / " }}</span>
+              <span class="bb-index-tags">{{ with .difficulty }}{{ partial "brokenbench/difficulty.html" . }}{{ end }}{{ with index $walkmap .slug }}<span class="bb-walk-mark">walk</span> {{ end }}{{ delimit .tags " / " }}</span>
             </a></li>
             {{- end }}
           </ol>

@@ -758,6 +758,18 @@ nav button {
 .bb-launch:hover { filter: brightness(1.1); }
 .dark .bb-launch { color: #0f172a !important; }
 .bb-landing-alt { font-size: 1rem; color: var(--color-primary-600); }
+.bb-launch.bb-launch-learn { background: transparent; color: var(--color-primary-600) !important; box-shadow: inset 0 0 0 2px var(--color-primary-600); }
+.dark .bb-launch.bb-launch-learn { color: var(--color-primary-600) !important; }
+/* Difficulty, green to red, from the same Tailwind scale as the track
+   colours: 600s on white, 400s on the dark background. */
+.bb-d1 { --diff: #16a34a; } .bb-d2 { --diff: #65a30d; } .bb-d3 { --diff: #ca8a04; }
+.bb-d4 { --diff: #ea580c; } .bb-d5 { --diff: #dc2626; }
+.dark .bb-d1 { --diff: #4ade80; } .dark .bb-d2 { --diff: #a3e635; } .dark .bb-d3 { --diff: #facc15; }
+.dark .bb-d4 { --diff: #fb923c; } .dark .bb-d5 { --diff: #f87171; }
+.bb-diff { display: inline-flex; align-items: center; gap: .35rem; margin-right: .75rem; white-space: nowrap; }
+.bb-diff-dots { display: inline-flex; gap: 2px; }
+.bb-diff-dots i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--diff); opacity: .45; }
+.bb-diff-dots i.on { background: var(--diff); opacity: 1; }
 .bb-landing-tracks {
   display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.5rem;
   font: .75rem var(--font-mono); letter-spacing: .04em; color: #737373;

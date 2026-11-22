@@ -28,19 +28,33 @@
           <div class="bb-menu-track">{{ partial "brokenbench/chip.html" $t.id }} {{ $t.name }}</div>
           <ol>
             {{- range where $all "track" $t.id }}
-            <li{{ if eq .slug $ex.slug }} aria-current="page"{{ end }}><a href="../{{ .slug }}/" data-slug="{{ .slug }}"><span>{{ .title | markdownify }}{{ with index $walkmap .slug }} <span class="bb-walk-mark">walk</span>{{ end }}</span></a></li>
+            <li{{ if eq .slug $ex.slug }} aria-current="page"{{ end }}><a href="../{{ .slug }}/" data-slug="{{ .slug }}"
+              {{- with .difficulty }} data-difficulty="{{ . }}"{{ end }}{{ if .needs_patched_verilator }} data-norun{{ end }}>
+              <span>{{ .title | markdownify }}{{ with .difficulty }} {{ partial "brokenbench/difficulty.html" . }}{{ end }}{{ with index $walkmap .slug }} <span class="bb-walk-mark">walk</span>{{ end }}</span></a></li>
             {{- end }}
           </ol>
           {{- end }}
         </div>
       </details>
       <span class="bb-bar-step">
-        {{- with $prev }}<a class="bb-bar-btn" href="../{{ .slug }}/" title="{{ .title }}" rel="prev">&larr; Previous</a>{{ end -}}
+        {{- /* Random picks among the interview exercises, never learn/. */}}
+        {{- if $ex.difficulty }}
+        <details class="bb-menu bb-random">
+          <summary class="bb-bar-btn" title="Jump to a random exercise you haven't solved yet">Random <span aria-hidden="true">&#9662;</span></summary>
+          <div class="bb-random-list">
+            <a href="{{ $home.RelPermalink }}" data-action="random" data-level="">Any difficulty</a>
+            {{- range seq 5 }}
+            <a href="{{ $home.RelPermalink }}" data-action="random" data-level="{{ . }}">{{ partial "brokenbench/difficulty.html" . }}</a>
+            {{- end }}
+          </div>
+        </details>
+        {{- end }}
+        {{- with $prev }}<a class="bb-bar-btn" href="../{{ .slug }}/" title="{{ .title }}" rel="prev">&larr; Prev</a>{{ end -}}
         {{- with $next }}<a class="bb-bar-btn" href="../{{ .slug }}/" title="{{ .title }}" rel="next">Next &rarr;</a>{{ end -}}
       </span>
     </div>
     <h1>{{ $ex.title | markdownify }}</h1>
-    <div class="bb-tags">{{ range $i, $t := $ex.tags }}{{ if $i }} / {{ end }}{{ $t }}{{ end }}
+    <div class="bb-tags">{{ with $ex.difficulty }}{{ partial "brokenbench/difficulty.html" . }}{{ end }}{{ range $i, $t := $ex.tags }}{{ if $i }} / {{ end }}{{ $t }}{{ end }}
       {{- if and $ex.uvm (not $ex.needs_patched_verilator) }}<span class="bb-wait" title="Each run compiles the UVM library along with your code: about 2 minutes on chipdv.io, under 30 s on a fast laptop">UVM &middot; runs take about 2 minutes</span>{{ end }}</div>
     {{- if $ex.needs_patched_verilator }}
     <p class="bb-note">This one needs a Verilator fix that's still under review upstream (<a href="https://github.com/verilator/verilator/pull/8100">verilator#8100</a>): without it the compiler crashes on <code>unique{}</code> over a row of a 2D array. Run is off until it merges.</p>

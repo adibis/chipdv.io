@@ -3,6 +3,7 @@
   "slug": "sv_mechanics_chain",
   "track": "learn",
   "order": 1,
+  "difficulty": null,
   "digest": "5148066cb9d6832ce60808b908dfcaeb2c8698bc58be4bee6fd63f5d39b12533",
   "tags": [
    "write-from-scratch"
@@ -38,6 +39,7 @@
   "slug": "sv_constraint_chain",
   "track": "learn",
   "order": 2,
+  "difficulty": null,
   "digest": "377f0e2a929c6157ca28aae21ece09d0bc1f2032f1b0d58a6a1b25337305d8c7",
   "tags": [
    "write-from-scratch"
@@ -73,6 +75,7 @@
   "slug": "inside_operator_variants",
   "track": "learn",
   "order": 3,
+  "difficulty": null,
   "digest": "5b7460547848a8048e0588245958d75c3214c3b6a7c157f2d4ebd117ef5f335e",
   "tags": [
    "write-from-scratch"
@@ -115,6 +118,7 @@
   "slug": "dist_coin_and_die",
   "track": "learn",
   "order": 4,
+  "difficulty": null,
   "digest": "81ee4a1d091f53e9c2f033b915900b3865fbf61d86d1dd847b846df43c6f7190",
   "tags": [
    "write-from-scratch",
@@ -157,6 +161,7 @@
   "slug": "implies_basics",
   "track": "learn",
   "order": 5,
+  "difficulty": null,
   "digest": "2eebcec2b396b36da356a6411a21a602c726de3ad77b528d5451d572fcc4f33d",
   "tags": [
    "write-from-scratch"
@@ -191,6 +196,7 @@
   "slug": "foreach_with_basics",
   "track": "learn",
   "order": 6,
+  "difficulty": null,
   "digest": "59599ca5b93d0690bb772c0ad616f5cd97407cd379ef599eed58cb9050351597",
   "tags": [
    "write-from-scratch"
@@ -225,6 +231,7 @@
   "slug": "missing_seed_reproducibility",
   "track": "learn",
   "order": 7,
+  "difficulty": null,
   "digest": "a8e1fd64e758ea82e675830c77dc985d74f3a1e76e6d7ded9eb4248e9d44b685",
   "tags": [
    "write-from-scratch",
@@ -270,6 +277,7 @@
   "slug": "rand_mode_leftover",
   "track": "learn",
   "order": 8,
+  "difficulty": null,
   "digest": "93a70725f90c325ad021ace5dda808707d9474fa3835cac5931ab6021926f19f",
   "tags": [
    "lifecycle-hook"
@@ -301,6 +309,7 @@
   "slug": "inherited_constraints_stack",
   "track": "learn",
   "order": 9,
+  "difficulty": null,
   "digest": "9c4d47fecbaf2fc3c90cb949398a617ccafa02ce2fd7e883f56fba95ecf39a29",
   "tags": [
    "write-from-scratch",
@@ -340,6 +349,7 @@
   "slug": "rand_queue_of_objects",
   "track": "learn",
   "order": 10,
+  "difficulty": null,
   "digest": "844a421f7e9771260066657326eb8422978e966dae7bcef0e61180684acd9799",
   "tags": [
    "write-from-scratch",
@@ -379,6 +389,7 @@
   "slug": "array_reduction_with",
   "track": "learn",
   "order": 11,
+  "difficulty": null,
   "digest": "96e96b94afa78bd996cdd795a9b3b2fd4df5fc6f8af489d0852dff102d8700fe",
   "tags": [
    "write-from-scratch",
@@ -417,6 +428,7 @@
   "slug": "uvm_config_db_never_set",
   "track": "learn",
   "order": 12,
+  "difficulty": null,
   "digest": "8ee2ab64d1c8bb3ba3df4486f85885aedf15327e036e7cc6065c9b74ec144031",
   "tags": [
    "config-db"
@@ -448,6 +460,7 @@
   "slug": "uvm_objection_never_raised",
   "track": "learn",
   "order": 13,
+  "difficulty": null,
   "digest": "dd176f69e744790ad65b6251c13ff41ff91714a5b895eb13b18ebb55f6f9ab6b",
   "tags": [
    "objections"
@@ -479,6 +492,7 @@
   "slug": "uvm_sequence_never_started",
   "track": "learn",
   "order": 14,
+  "difficulty": null,
   "digest": "c17b6c4e50423b64e5efc2df69f9eeddd4510faa4920edb4f938dfbd551c2da5",
   "tags": [
    "sequence-start"
@@ -510,6 +524,7 @@
   "slug": "nonoverlapping_address_ranges",
   "track": "sv",
   "order": 1,
+  "difficulty": 2,
   "digest": "629273d2d67c3a5f572ce5cea174113c38267273b6311ff845acf0ad17bf4c3e",
   "tags": [
    "write-from-scratch",
@@ -557,6 +572,7 @@
   "slug": "n_bit_hamming_delta",
   "track": "sv",
   "order": 2,
+  "difficulty": 2,
   "digest": "a202fe87febee270bfb3f5efdc9ca4c5eccf376c42a122e5dbb88247a9d5584f",
   "tags": [
    "write-from-scratch",
@@ -599,6 +615,7 @@
   "slug": "thermal_power_fuzzer",
   "track": "sv",
   "order": 3,
+  "difficulty": 3,
   "digest": "28f60e507fe59e30fa0ba725d12ea6bedd72967a9126e16de14ffcd08554db2d",
   "tags": [
    "write-from-scratch",
@@ -645,6 +662,7 @@
   "slug": "l2_frame_fuzzer",
   "track": "sv",
   "order": 4,
+  "difficulty": 2,
   "digest": "11d7ecc05414cb76972cf2c2ad955b13ca7b2f91d9e6aa4412d93b26cb0a46c3",
   "tags": [
    "write-from-scratch",
@@ -690,6 +708,7 @@
   "slug": "tagged_frame_sequence",
   "track": "sv",
   "order": 5,
+  "difficulty": 3,
   "digest": "69341130e1a1e9758e81e92932dda8de6992b61ff65aafd38f72ab7cb8cb75c3",
   "tags": [
    "write-from-scratch",
@@ -735,6 +754,7 @@
   "slug": "risc_v_hazard_which_register",
   "track": "sv",
   "order": 6,
+  "difficulty": 3,
   "digest": "7946a815b31f15b5f954cedc9a5c3e9598c330a3b9ac723695b50e7a5b6fe819",
   "tags": [
    "write-from-scratch",
@@ -775,6 +795,7 @@
   "slug": "risc_v_forwarding_window",
   "track": "sv",
   "order": 7,
+  "difficulty": 5,
   "digest": "0d62a47769649be6bcf26066fc3effea6c1db9e6b6a7772158fa4bcd92bf1aa8",
   "tags": [
    "write-from-scratch",
@@ -830,6 +851,7 @@
   "slug": "command_stream_bandwidth_cap",
   "track": "sv",
   "order": 8,
+  "difficulty": 4,
   "digest": "2be03e43b006d3fa684aada926db5e6b578b406ecc184baedf14fc8ea42b6f20",
   "tags": [
    "write-from-scratch",
@@ -881,6 +903,7 @@
   "slug": "iommu_scattered_page_table",
   "track": "sv",
   "order": 9,
+  "difficulty": 3,
   "digest": "2c096314c5f89a5087d5779cfd1fa2e055ac220b084d407e4d729d1b2f435878",
   "tags": [
    "write-from-scratch",
@@ -922,6 +945,7 @@
   "slug": "dma_ring_allocator",
   "track": "sv",
   "order": 10,
+  "difficulty": 4,
   "digest": "faea46c09a10914e76e5ad29f79c8e02b02ea1d18ad98b5faeb52d4c0d66342f",
   "tags": [
    "tool-limitation",
@@ -979,6 +1003,7 @@
   "slug": "unchecked_randomize_hides_unsat_conflict",
   "track": "sv",
   "order": 11,
+  "difficulty": 3,
   "digest": "282a9bf8e04d88f54b7457c93607f4619c5a9b0fbd66440127d551fc534be541",
   "tags": [
    "best-practice",
@@ -1019,6 +1044,7 @@
   "slug": "off_by_one_credit_deadlocks_a_full_depth_burst",
   "track": "sv",
   "order": 12,
+  "difficulty": 1,
   "digest": "c13d7b2a77f68445310fc7ea4e14645854cbf2a85e90f4f8f495105b36e6d9cc",
   "tags": [
    "best-practice",
@@ -1048,6 +1074,7 @@
   "slug": "factory_override",
   "track": "uvm",
   "order": 1,
+  "difficulty": 2,
   "digest": "fd28ce08c4f264464e9e486939aa1ceaaee20a2cb36c80b2430120f0383adeef",
   "tags": [
    "factory-override",
@@ -1077,6 +1104,7 @@
   "slug": "error_path_double_drops_objection",
   "track": "uvm",
   "order": 2,
+  "difficulty": 2,
   "digest": "e6940b9b256903ff69ccce104a8448bfc24e2eb644967a9ef8fb50c6f19c9d0c",
   "tags": [
    "objections",
@@ -1107,6 +1135,7 @@
   "slug": "agent_ids_via_config_db",
   "track": "uvm",
   "order": 3,
+  "difficulty": 4,
   "digest": "c11208d6e9c64de64ebb18843e6be8a4d332ff4b16e9dfaf3503c5c7a2fe9fa3",
   "tags": [
    "config-db",
@@ -1140,6 +1169,7 @@
   "slug": "config_override_loses_to_legacy_default",
   "track": "uvm",
   "order": 4,
+  "difficulty": 2,
   "digest": "0028595afd005133041130559f23485d6460e9e7e167d34289405251207debb2",
   "tags": [
    "config-db",
@@ -1172,6 +1202,7 @@
   "slug": "deferred_subscriber_needs_clone",
   "track": "uvm",
   "order": 5,
+  "difficulty": 3,
   "digest": "abbfea75ce216ba7180cac0c276c26d16f537d14c95cd1693958f4ab3c4ede07",
   "tags": [
    "analysis-port",
@@ -1202,6 +1233,7 @@
   "slug": "scoreboard_correlate_by_id",
   "track": "uvm",
   "order": 6,
+  "difficulty": 3,
   "digest": "a16ebbd25056b540090ab9f8c87ced6d026cd4920fa324912adccb2b90aa24bd",
   "tags": [
    "write-from-scratch",
@@ -1240,6 +1272,7 @@
   "slug": "coordinated_channel_write",
   "track": "uvm",
   "order": 7,
+  "difficulty": 4,
   "digest": "717e199e9ec2b9d8ff2cf51a49c08f89c66759e3e12987877a861431f53324db",
   "tags": [
    "write-from-scratch",
@@ -1276,6 +1309,7 @@
   "slug": "scoreboard_reuses_dut_checksum",
   "track": "uvm",
   "order": 8,
+  "difficulty": 3,
   "digest": "4e03f09d510c64b1993eceb2eb499aca4c7ee7f86ebce3aff169c57a89157a1e",
   "tags": [
    "scoreboard",
@@ -1322,6 +1356,7 @@
   "slug": "uvm_mem_needs_a_shadow_model",
   "track": "csr",
   "order": 1,
+  "difficulty": 2,
   "digest": "b631b249530fb4011bac0e5ef800cb6e47e4445c6868b78043804eb253fcc5b8",
   "tags": [
    "write-from-scratch",
@@ -1371,6 +1406,7 @@
   "slug": "sample_fires_before_the_mirror_updates",
   "track": "csr",
   "order": 2,
+  "difficulty": 2,
   "digest": "b5b42e65e08d6e3f687d6bd35b3c047de8d18547c17cd08c45a9ccc9bd9c60e3",
   "tags": [
    "write-from-scratch",
@@ -1416,6 +1452,7 @@
   "slug": "write_updates_the_mirror_even_when_dropped",
   "track": "csr",
   "order": 3,
+  "difficulty": 1,
   "digest": "02d9a28eda8f3d736ff28b97b51ef6c53584e5c97556c50e1082c2a9b99296fe",
   "tags": [
    "write-from-scratch",
@@ -1456,6 +1493,7 @@
   "slug": "predictor_needs_the_monitor_wired_in",
   "track": "csr",
   "order": 4,
+  "difficulty": 1,
   "digest": "556dc63a15c76394140d3d8dd2978c84b0d6b159643da07e7c829fbf7fac1186",
   "tags": [
    "predictor",
@@ -1498,6 +1536,7 @@
   "slug": "update_can_silently_clear_a_w1c_field",
   "track": "csr",
   "order": 5,
+  "difficulty": 2,
   "digest": "e4bbafd261f355da56087cac303b2b55a75f28603b2d60a0de1e522de3b51504",
   "tags": [
    "write-from-scratch",
@@ -1531,6 +1570,7 @@
   "slug": "confirm_write_trusts_the_mirror_not_the_bus",
   "track": "csr",
   "order": 6,
+  "difficulty": 1,
   "digest": "e7fab06219f3e114a7930425305f6364fa56a5591ccd724b27692b6a477fc82a",
   "tags": [
    "predictor",

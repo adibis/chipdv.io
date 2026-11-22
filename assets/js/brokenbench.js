@@ -37,9 +37,20 @@
     a.classList.toggle("bb-solved", solved.has(a.dataset.slug));
   });
   markSolved();
-  const menu = root.querySelector(".bb-menu");
-  document.addEventListener("click", (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") menu.open = false; });
+  const menus = root.querySelectorAll(".bb-menu");
+  document.addEventListener("click", (e) => menus.forEach((m) => { if (m.open && !m.contains(e.target)) m.open = false; }));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") menus.forEach((m) => { m.open = false; }); });
+
+  // Random, from the interview exercises only (the ones with a difficulty),
+  // at one difficulty or any, never this one or one that can't run.
+  const randomPool = (level) => [...root.querySelectorAll(".bb-menu-list a[data-difficulty]")].filter((a) =>
+    a.dataset.slug !== data.slug && !("norun" in a.dataset) && (!level || a.dataset.difficulty === level));
+  root.querySelectorAll("[data-action=random]").forEach((a) => {
+    if (!randomPool(a.dataset.level).length) {
+      a.setAttribute("aria-disabled", "true");
+      a.title = "No other exercise at this difficulty";
+    }
+  });
 
   // A draft is stored with the starting code it was made from, so a later
   // change to the exercise is noticed rather than silently hidden. Drafts
@@ -122,10 +133,23 @@
       if (window.innerWidth <= 900) root.querySelector(".bb-work").scrollIntoView({ behavior: "smooth" });
     },
     run,
+    // Prefers exercises not yet solved in this browser. Without JavaScript
+    // the link opens the exercise list instead.
+    random(btn, e) {
+      e.preventDefault();
+      const level = btn.dataset.level;
+      const pool = randomPool(level);
+      if (!pool.length) return;
+      const unsolved = pool.filter((a) => !solved.has(a.dataset.slug));
+      const from = unsolved.length ? unsolved : pool;
+      const pick = from[Math.floor(Math.random() * from.length)];
+      event("bb_random", { level: level || "any", to: pick.dataset.slug });
+      location.href = pick.href;
+    },
   };
   root.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-action]");
-    if (btn && actions[btn.dataset.action]) actions[btn.dataset.action](btn);
+    if (btn && actions[btn.dataset.action]) actions[btn.dataset.action](btn, e);
   });
 
   // Where runs build: the chipdv.io server, or a runner on the visitor's own
