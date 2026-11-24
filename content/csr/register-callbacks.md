@@ -6,6 +6,7 @@ publishDate: 2026-11-06
 draft: false
 description: "pre_write, post_write, pre_read, post_read, and the post_predict hook most articles skip: modeling side-effecting registers without duplicating waiver or volatility logic."
 prev: /csr/waiver-manager
+next: /csr/sequences-vs-assertions
 ---
 
 Access types ([Register Access Types Aren't Symmetric](../register-access-types)) describe how a single register behaves in isolation. They say nothing about a register whose write changes a different register's value, or a register whose read needs something to happen in hardware first. That's what `uvm_reg_cbs` is for, and it tends to be the piece of RAL infrastructure most projects reach for only after they've already been burned trying to hack the behavior in somewhere else first.
@@ -162,4 +163,4 @@ Keep callbacks narrow: one clearly named class per distinct piece of cross-regis
 
 ---
 
-*Next: Sequences vs. Assertions for Register Behavior*
+*Next: [Sequences vs. Assertions for Register Behavior](../sequences-vs-assertions)*
