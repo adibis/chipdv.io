@@ -1,0 +1,152 @@
+title: "Two forked writes sharing one extension object"
+diagram: csr/flow-stale-handle
+play: "Play the two writes"
+description: >-
+  A parent sequence forks a secure write to register a and a non-secure
+  write to register b, reusing one extension object, as a sequence
+  diagram: the parent, each forked thread and the adapter as lifelines,
+  top to bottom in the order the simulator runs them, all at one
+  simulation time.
+steps:
+  - scene: "The parent runs"
+    role: "Testbench"
+    caption: >-
+      The parent sequence creates one `prot_ext` and clears `non_secure`:
+      the write to register `a` is meant to go out secure.
+    lit: [block-sh-set0]
+    state:
+      label: "one prot_ext, shared"
+      fields:
+        - [ext.non_secure, "0"]
+        - [thread A, "not started"]
+        - [thread B, "not started"]
+        - [item a, "none"]
+        - [item b, "none"]
+
+  - caption: >-
+      It forks `a.write(status, v, .extension(ext))` with `join_none`. The
+      thread is created but doesn't run yet: forked threads wait until
+      the parent blocks. The thread holds a handle to `ext`, not a copy of
+      its fields.
+    lit: [arrow-sh-forka]
+    travel: arrow-sh-forka
+    token: "handle to ext"
+    state:
+      label: "one prot_ext, shared"
+      fields:
+        - [ext.non_secure, "0"]
+        - [thread A, "queued"]
+        - [thread B, "not started"]
+        - [item a, "none"]
+        - [item b, "none"]
+
+  - caption: >-
+      Still without blocking, the parent sets `non_secure` for the next
+      write. Thread A's write hasn't looked at the object yet, so this
+      changes what it will see.
+    lit: [block-sh-set1]
+    state:
+      label: "one prot_ext, shared"
+      fields:
+        - [ext.non_secure, "1"]
+        - [thread A, "queued"]
+        - [thread B, "not started"]
+        - [item a, "none"]
+        - [item b, "none"]
+
+  - caption: >-
+      It forks the write to register `b` with the same handle. Two
+      different registers keep the walk short; two writes to one register
+      would take turns on that register's lock, and the first would still
+      read the later value.
+    lit: [arrow-sh-forkb]
+    travel: arrow-sh-forkb
+    token: "same handle"
+    state:
+      label: "one prot_ext, shared"
+      fields:
+        - [ext.non_secure, "1"]
+        - [thread A, "queued"]
+        - [thread B, "queued"]
+        - [item a, "none"]
+        - [item b, "none"]
+
+  - caption: >-
+      The parent reaches `wait fork` and blocks. Only now do the two
+      threads get to run.
+    lit: [block-sh-wait]
+    state:
+      label: "one prot_ext, shared"
+      fields:
+        - [ext.non_secure, "1"]
+        - [thread A, "running"]
+        - [thread B, "queued"]
+        - [item a, "none"]
+        - [item b, "none"]
+
+  - scene: "The threads run"
+    role: "Map + adapter"
+    predict: >-
+      Which value of non_secure will reg2bus() see for the write to a?
+    caption: >-
+      Thread A's write goes through the register and the map to the
+      adapter. The map calls `reg2bus()` before the item goes anywhere near
+      the sequencer, and `get_item().extension` is the shared object.
+    lit: [arrow-sh-a]
+    travel: arrow-sh-a
+    token: "write(a)"
+    state:
+      label: "one prot_ext, shared"
+      fields:
+        - [ext.non_secure, "1"]
+        - [thread A, "in reg2bus()"]
+        - [thread B, "queued"]
+        - [item a, "being built"]
+        - [item b, "none"]
+
+  - caption: >-
+      `reg2bus()` reads `non_secure` as it is now, 1. The write that was
+      meant to be secure goes out non-secure, and a secure-only register
+      rejects or ignores it. Unless the DUT answers with an error response,
+      nothing in RAL reports a problem.
+    lit: [block-sh-itema]
+    state:
+      label: "one prot_ext, shared"
+      fields:
+        - [ext.non_secure, "1"]
+        - [thread A, "driving"]
+        - [thread B, "queued"]
+        - [item a, "non-secure (wrong)"]
+        - [item b, "none"]
+
+  - caption: >-
+      Thread B's write reaches `reg2bus()` and reads the same 1. Item b is
+      right only because it was the last write to set the field.
+    lit: [arrow-sh-b, block-sh-itemb]
+    travel: arrow-sh-b
+    token: "write(b)"
+    state:
+      label: "one prot_ext, shared"
+      fields:
+        - [ext.non_secure, "1"]
+        - [thread A, "driving"]
+        - [thread B, "driving"]
+        - [item a, "non-secure (wrong)"]
+        - [item b, "non-secure"]
+
+  - scene: "The fix"
+    role: "Testbench"
+    caption: >-
+      Create a new extension object for every write: `ext_a` with
+      `non_secure` 0 and `ext_b` with 1. Each thread then holds the only
+      handle to its own object, and the order the threads run in no longer
+      matters.
+    lit: [block-sh-fix, block-sh-itema, block-sh-itemb]
+    state:
+      label: "one object per write"
+      fresh: true
+      fields:
+        - [ext_a.non_secure, "0"]
+        - [ext_b.non_secure, "1"]
+        - [item a, "secure"]
+        - [item b, "non-secure"]

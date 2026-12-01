@@ -6,6 +6,7 @@ publishDate: 2026-11-24
 draft: false
 description: "Which access-type semantics a generic RAL sequence catches cheaply, and which ones are actually a formal property's job."
 prev: /csr/register-callbacks
+next: /csr/register-extensions
 ---
 
 Every article in this series so far has been about getting more out of dynamic, sequence-based register verification: better sequences, better models, better exclusion handling. At some point the honest answer to "how do we verify this behavior" stops being "write a more careful sequence" and becomes "this is what SVA and formal tools are for." Knowing where that line falls is the difference between a register verification plan that scales and one that keeps adding directed sequences to chase timing corners a simulation was never going to hit reliably anyway.
@@ -82,4 +83,4 @@ What's left is the machinery for carrying context through a register access that
 
 ---
 
-*Next: Register Transaction Extensions*
+*Next: [Register Transaction Extensions](../register-extensions)*

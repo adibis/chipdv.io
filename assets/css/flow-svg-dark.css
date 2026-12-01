@@ -5,6 +5,9 @@
 .dark .dv-themed-svg [fill="#0f172a" i] { fill: #d1d8e8; }
 .dark .dv-themed-svg [stroke="#0f172a" i] { stroke: #d1d8e8; }
 .dark .dv-themed-svg [color="#0f172a" i] { color: #d1d8e8; }
+.dark .dv-themed-svg [fill="#15803d" i] { fill: #54ad75; }
+.dark .dv-themed-svg [stroke="#15803d" i] { stroke: #54ad75; }
+.dark .dv-themed-svg [color="#15803d" i] { color: #54ad75; }
 .dark .dv-themed-svg [fill="#334155" i] { fill: #abb7c7; }
 .dark .dv-themed-svg [stroke="#334155" i] { stroke: #abb7c7; }
 .dark .dv-themed-svg [color="#334155" i] { color: #abb7c7; }
@@ -14,6 +17,9 @@
 .dark .dv-themed-svg [fill="#94a3b8" i] { fill: #586576; }
 .dark .dv-themed-svg [stroke="#94a3b8" i] { stroke: #586576; }
 .dark .dv-themed-svg [color="#94a3b8" i] { color: #586576; }
+.dark .dv-themed-svg [fill="#b91c1c" i] { fill: #ff9b9b; }
+.dark .dv-themed-svg [stroke="#b91c1c" i] { stroke: #ff9b9b; }
+.dark .dv-themed-svg [color="#b91c1c" i] { color: #ff9b9b; }
 .dark .dv-themed-svg [fill="#cbd5e1" i] { fill: #313a44; }
 .dark .dv-themed-svg [stroke="#cbd5e1" i] { stroke: #313a44; }
 .dark .dv-themed-svg [color="#cbd5e1" i] { color: #313a44; }
@@ -23,9 +29,15 @@
 .dark .dv-themed-svg [fill="#f0f9ff" i] { fill: #141c21; }
 .dark .dv-themed-svg [stroke="#f0f9ff" i] { stroke: #141c21; }
 .dark .dv-themed-svg [color="#f0f9ff" i] { color: #141c21; }
+.dark .dv-themed-svg [fill="#f0fdf4" i] { fill: #111c14; }
+.dark .dv-themed-svg [stroke="#f0fdf4" i] { stroke: #111c14; }
+.dark .dv-themed-svg [color="#f0fdf4" i] { color: #111c14; }
 .dark .dv-themed-svg [fill="#f8fafc" i] { fill: #17191b; }
 .dark .dv-themed-svg [stroke="#f8fafc" i] { stroke: #17191b; }
 .dark .dv-themed-svg [color="#f8fafc" i] { color: #17191b; }
+.dark .dv-themed-svg [fill="#fef2f2" i] { fill: #251b1b; }
+.dark .dv-themed-svg [stroke="#fef2f2" i] { stroke: #251b1b; }
+.dark .dv-themed-svg [color="#fef2f2" i] { color: #251b1b; }
 .dark .dv-themed-svg [fill="#fffbeb" i] { fill: #1c180b; }
 .dark .dv-themed-svg [stroke="#fffbeb" i] { stroke: #1c180b; }
 .dark .dv-themed-svg [color="#fffbeb" i] { color: #1c180b; }

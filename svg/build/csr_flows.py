@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Draw the diagrams the CSR flows play across.
 
-Two drawings: the register-access view (every component one RAL access
-touches, from the sequence to the flops and back through the predictor)
-and a timing view of one frontdoor write (the same components as
-lifelines, in time order). Every block and arrow sits in a <g id="...">
+Three drawings: the register-access view (every component one RAL access
+touches, from the sequence to the flops and back through the predictor),
+a timing view of one frontdoor write (the same components as lifelines,
+in time order), and two forked writes sharing one extension object. Every block and arrow sits in a <g id="...">
 so a data/flows/*.yaml scenario can light it or move a token along it.
 
 Also writes assets/css/flow-svg-dark.css. The site darkens <img> diagrams
@@ -39,6 +39,8 @@ STYLE = {  # kind -> fill, stroke, title, subtitle, dashed
     "comp": ("#fffbeb", AMBER, INK, SUB, False),
     "hw": ("#f8fafc", "#334155", INK, SUB, False),
     "plain": ("#f8fafc", MUTED, INK, SUB, True),
+    "bad": ("#fef2f2", "#b91c1c", "#b91c1c", SUB, False),
+    "good": ("#f0fdf4", "#15803d", "#15803d", SUB, False),
 }
 
 
@@ -224,6 +226,49 @@ def timing_view():
     return s
 
 
+# ------------------------------------------------------------------ stale handle
+SH_LANES = [("par", "Parent sequence"), ("a", "Thread A"), ("b", "Thread B"),
+            ("ad", "Map + adapter")]
+
+
+def stale_handle_view():
+    w, lane_w, bw = 1440, 240, 300
+    xs = {k: 200 + i * 346 for i, (k, _) in enumerate(SH_LANES)}
+    rows = [
+        ("box", "block-sh-set0", "par", "ext.non_secure = 0", "tb"),
+        ("msg", "arrow-sh-forka", "par", "a", "fork write(a, ext) join_none"),
+        ("box", "block-sh-set1", "par", "ext.non_secure = 1", "tb"),
+        ("msg", "arrow-sh-forkb", "par", "b", "fork write(b, ext) join_none"),
+        ("box", "block-sh-wait", "par", "wait fork: parent blocks", "plain"),
+        ("msg", "arrow-sh-a", "a", "ad", "write(a) reaches reg2bus()"),
+        ("box", "block-sh-itema", "ad", "item a: AxPROT non-secure", "bad"),
+        ("msg", "arrow-sh-b", "b", "ad", "write(b) reaches reg2bus()"),
+        ("box", "block-sh-itemb", "ad", "item b: AxPROT non-secure", "comp"),
+        ("box", "block-sh-fix", "par", "fix: new object per write", "good"),
+    ]
+    row_h, top = 46, 112
+    h = top + len(rows) * row_h + 40
+    s = Svg(w, h, "arr-csrsh")
+    s.text(w // 2, 34, "Two forked writes, one extension object", 20, INK, 500)
+    s.text(w // 2, 58, "Every step at the same simulation time, in the order the simulator runs them",
+           13, MUTED)
+    for k, name in SH_LANES:
+        x = xs[k]
+        s.rect(x - lane_w // 2, 76, lane_w, 30, "#f0f9ff", BLUE, rx=6)
+        s.text(x, 96, name, 14, INK, 500)
+        s.out.append(f'<line x1="{x}" y1="106" x2="{x}" y2="{h - 24}" stroke="#cbd5e1" '
+                     f'stroke-width="1.2" stroke-dasharray="4,4"/>')
+    for i, r in enumerate(rows):
+        y = top + i * row_h + 20
+        if r[0] == "msg":
+            x1, x2 = xs[r[2]], xs[r[3]]
+            s.link(r[1], f"M{x1 + 6},{y} H{x2 - 8}", r[4], (x1 + x2) // 2, y - 7)
+        else:
+            s.block(r[1], xs[r[2]] - bw // 2, y - 15, bw, 30, r[3], kind=r[4])
+    s.write(REPO / "static/images/csr/flow-stale-handle.svg")
+    return s
+
+
 # ------------------------------------------------------------------ dark palette
 def dark_of(hexc):
     """The colour chipdv's dark-mode filter, invert(0.92) hue-rotate(180deg),
@@ -251,4 +296,4 @@ def dark_css(svgs):
 
 
 if __name__ == "__main__":
-    dark_css([access_view(), timing_view()])
+    dark_css([access_view(), timing_view(), stale_handle_view()])
