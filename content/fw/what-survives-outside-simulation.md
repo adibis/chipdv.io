@@ -6,6 +6,7 @@ publishDate: 2026-11-06
 draft: false
 description: "The race needs more cycles than simulation can afford, so the same firmware ends up on emulation, then silicon, each move asking which checker classes survive."
 prev: /fw/uvm-decode-and-payoff
+next: /fw/block-to-soc-firmware-reuse
 ---
 
 The race from [The Races That Only Show Up at Full Occupancy](../multicore-scheduling-bugs) needs more cycles than simulation can afford to reproduce reliably. The natural next move is to run the same firmware somewhere faster: emulation first, where cycle counts that would take a simulation farm days take an emulator hours, and eventually real silicon, where there's no cycle budget at all because nothing is being simulated anymore.
@@ -93,4 +94,4 @@ So the time to ask "will this survive emulation, or a bring-up board?" is when t
 
 ---
 
-*Next: Bridging the Register Map Chasm — the same "what survives the jump" question, asked about integration level instead of execution platform.*
+*Next: [Bridging the Register Map Chasm](../block-to-soc-firmware-reuse) — the same "what survives the jump" question, asked about integration level instead of execution platform.*
