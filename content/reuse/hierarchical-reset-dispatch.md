@@ -80,6 +80,7 @@ Every registrant extends the same `reset_aware_comp` base from [Mid-Sim Reset](.
 // before post_reset() says it's safe to resume
 class axi_boundary_checker extends reset_aware_comp;
   function bit watches_domain(string domain); return 1; endfunction  // every chiplet reset
+  function bit is_observer(); return 1; endfunction                  // quiesce in the first pass
   task pre_reset(string domain);
     checking_enabled = 0;
   endtask
@@ -100,8 +101,8 @@ class chiplet_vseqr_reset_watcher extends reset_aware_comp;
   endtask
 endclass
 
-// every regmodel the chiplet owns, not just one: invalidate mirrors,
-// don't re-issue a hardware reset the DUT is already doing on its own
+// every regmodel the chiplet owns, not just one: load reset values into
+// the mirrors, don't re-issue a hardware reset the DUT is already doing
 class chiplet_regmodel_resetter extends reset_aware_comp;
   function bit watches_domain(string domain); return 1; endfunction
   task pre_reset(string domain);
@@ -126,7 +127,7 @@ class chiplet_scoreboard extends reset_aware_comp;
 endclass
 ```
 
-Registration order in `connect_phase` reads top to bottom as the actual quiescing order: checkers go quiet first, in-flight sequences drain next, regmodels invalidate their mirrors, and the scoreboard pauses last, once everything upstream of it has already stopped producing new observations. `post_reset()` runs in the same order in reverse effect, though not necessarily reverse call order, since [Mid-Sim Reset](../mid-sim-reset-plumbing)'s coordinator already handles firing every `post_reset()` only after every `pre_reset()` has completed. None of this depends on which reset kind fired; a cold reset and a warm reset both need the chiplet's own checkers, sequencers, regmodels, and scoreboard handled identically, which is exactly why this lives outside the `case` statement and inside the coordinator instead.
+The coordinator sets the quiescing order by role, as [Mid-Sim Reset](../mid-sim-reset-plumbing) built it: the boundary checkers, marked as observers, go quiet in the first pass, before anything that consumes what they observe. Within the second pass the remaining registrants run in registration order, which is why `connect_phase` lists them as it does: in-flight sequences drain, the regmodels take their reset values, and the scoreboard pauses last, once everything upstream of it has already stopped producing new observations. `post_reset()` runs in the same order in reverse effect, though not necessarily reverse call order, since [Mid-Sim Reset](../mid-sim-reset-plumbing)'s coordinator already handles firing every `post_reset()` only after every `pre_reset()` has completed. None of this depends on which reset kind fired; a cold reset and a warm reset both need the chiplet's own checkers, sequencers, regmodels, and scoreboard handled identically, which is exactly why this lives outside the `case` statement and inside the coordinator instead.
 
 ## What this buys at the next level up
 

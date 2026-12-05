@@ -100,15 +100,20 @@ endclass
 `chiplet_env` should never contain a conditional that asks "am I running at block level or SoC level" and picks a driver based on the answer. That question is answered entirely by whoever is instantiating and configuring the environment, using the factory override mechanism UVM already provides for exactly this:
 
 ```systemverilog
+// chiplet_env::build_phase: ask the factory for the default, take the
+// result as the abstract base, so any reset_driver override fits
+if (!$cast(driver, uvm_factory::get().create_object_by_type(
+      vif_reset_driver::get_type(), get_full_name(), "driver")))
+  `uvm_fatal("RSTDRV", "reset driver override is not a reset_driver")
+
 // block-level test: nothing to override, vif_reset_driver is the default
-// chiplet_env::build_phase constructs it via reset_driver::type_id::create()
 
 // SoC-level test, in build_phase, before chiplet_env is constructed:
 set_type_override_by_type(vif_reset_driver::get_type(), csr_reset_driver::get_type());
 ```
 
-`chiplet_env` itself always writes `driver = reset_driver::type_id::create("driver", this)`, never naming a concrete driver class directly. Which concrete class that call actually produces is decided entirely outside the environment, by whichever test configured the override, which is the same principle [Config Object Plumbing at SoC Scale](../config-object-plumbing) argues for configuration data, applied here to behavior instead: the reusable component declares what it needs through a type, and the integrator decides what that type resolves to.
+`chiplet_env` names the default and nothing else; `reset_driver` is abstract and can't be created itself. It goes through `create_object_by_type()` rather than `vif_reset_driver::type_id::create()` because the typed call casts its result to `vif_reset_driver`, and `csr_reset_driver` isn't one: it's a sibling under `reset_driver`, so the typed call would hit a fatal at exactly the level the override exists for. Which concrete class that call actually produces is decided entirely outside the environment, by whichever test configured the override, which is the same principle [Config Object Plumbing at SoC Scale](../config-object-plumbing) argues for configuration data, applied here to behavior instead: the reusable component declares what it needs through a type, and the integrator decides what that type resolves to.
 
 ---
 
-*Next: [Boundary Assertions for Register-Triggered Reset](../boundary-assertions-reset) — a register write completing tells you the bus transaction succeeded. It says nothing about whether the reset and clamp pins it triggered actually moved.*
+*Next: [Boundary Assertions for Register-Triggered Reset](../boundary-assertions-reset)*
