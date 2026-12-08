@@ -43,3 +43,8 @@ This series is about the parts of CSR verification that don't show up in the UVM
   {{< card link="/csr/register-extensions/" title="Register Transaction Extensions" subtitle="Passing per-call context through a register access to the adapter, and the shared-handle trap that makes forked writes carry the wrong values." >}}
 {{< /cards >}}
 
+## Reaching registers at every integration level
+
+{{< cards cols="3" >}}
+  {{< card link="/csr/regmap-reuse/" title="Reg Map Reuse: One Model, Every Integration Level" subtitle="One register model and one set of sequences from block to SoC: multiple maps, add_submap(), and per-instance reset values." >}}
+{{< /cards >}}

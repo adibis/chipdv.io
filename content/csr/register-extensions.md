@@ -6,6 +6,7 @@ publishDate: 2026-12-01
 draft: false
 description: "The least-used corner of RAL: passing bus- or test-specific context through a register access to the adapter, without dropping to raw bus-level sequences."
 prev: /csr/sequences-vs-assertions
+next: /csr/regmap-reuse
 ---
 
 Search for help with this feature and you'll find one thing: a forum thread from an engineer who populated a field, passed it into a register read, and got a zeroed default back out the other side with no error anywhere in between. That's most of what turns up on register transaction extensions. Everything else about RAL, the model, the sequences, the predictor, has been written up a dozen times. This corner hasn't, and it's genuinely useful once the failure mode is understood.
@@ -115,4 +116,4 @@ Don't treat the extension as a general side channel for coverage or logging code
 
 ---
 
-*Next: Reg Map Reuse — One Model, Every Integration Level*
+*Next: [Reg Map Reuse — One Model, Every Integration Level](../regmap-reuse)*
