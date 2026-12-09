@@ -1044,8 +1044,8 @@
   "support": [],
   "solution": "class DmaRingAllocator;\n  rand bit [7:0] dma_grid[4][4];\n\n  typedef enum bit {\n    SPARSE_MODE,\n    BURST_MODE\n  } qos_mode_e;\n  rand qos_mode_e qos_mode;\n\n  constraint c_base_bounds {\n    foreach (dma_grid[ch, slot]) {\n      dma_grid[ch][slot] inside {[1 : 255]};\n    }\n  }\n\n  constraint c_dma_arbitration_logic {\n    solve qos_mode before dma_grid;\n\n    qos_mode dist {\n      BURST_MODE  := 70,\n      SPARSE_MODE := 30\n    };\n\n    foreach (dma_grid[ch]) unique {dma_grid[ch]};\n    foreach (dma_grid[0][slot])\n    unique {dma_grid[0][slot], dma_grid[1][slot], dma_grid[2][slot], dma_grid[3][slot]};\n\n    foreach (dma_grid[ch, slot]) (qos_mode == SPARSE_MODE) -> dma_grid[ch][slot] inside {[1 : 20]};\n\n    (qos_mode == BURST_MODE) ->\n    (\n      dma_grid[1][0] + dma_grid[1][1] + dma_grid[1][2] + dma_grid[1][3] +\n      dma_grid[0][3] + dma_grid[2][3] + dma_grid[3][3] > 1000\n    );\n  }\nendclass\n",
   "fix": "@@ -14,4 +14,23 @@\n   }\n \n-  // write the rest of the constraints here\n+  constraint c_dma_arbitration_logic {\n+    solve qos_mode before dma_grid;\n+\n+    qos_mode dist {\n+      BURST_MODE  := 70,\n+      SPARSE_MODE := 30\n+    };\n+\n+    foreach (dma_grid[ch]) unique {dma_grid[ch]};\n+    foreach (dma_grid[0][slot])\n+    unique {dma_grid[0][slot], dma_grid[1][slot], dma_grid[2][slot], dma_grid[3][slot]};\n+\n+    foreach (dma_grid[ch, slot]) (qos_mode == SPARSE_MODE) -> dma_grid[ch][slot] inside {[1 : 20]};\n+\n+    (qos_mode == BURST_MODE) ->\n+    (\n+      dma_grid[1][0] + dma_grid[1][1] + dma_grid[1][2] + dma_grid[1][3] +\n+      dma_grid[0][3] + dma_grid[2][3] + dma_grid[3][3] > 1000\n+    );\n+  }\n endclass\n",
-  "browser": false,
-  "checker": null
+  "browser": true,
+  "checker": "// ---8<--- checker below: don't edit ---\n\nmodule top;\n  initial begin\n    DmaRingAllocator d;\n    int ok;\n    int total = 300;\n    int burst_cnt = 0, sparse_cnt = 0;\n    bit bad_found = 0;\n\n    for (int t = 0; t < total; t++) begin\n      d  = new();\n      ok = d.randomize();\n      if (!ok) begin\n        $display(\"FAIL: randomize() returned 0 at trial %0d\", t);\n        $fatal(1);\n      end\n\n      for (int ch = 0; ch < 4; ch++)\n      for (int slot = 0; slot < 4; slot++)\n      if (d.dma_grid[ch][slot] < 1 || d.dma_grid[ch][slot] > 255) begin\n        $display(\"FAIL: dma_grid[%0d][%0d]=%0d outside [1:255] at trial %0d\", ch, slot,\n                 d.dma_grid[ch][slot], t);\n        bad_found = 1;\n      end\n\n      for (int ch = 0; ch < 4; ch++)\n      for (int x = 0; x < 4; x++)\n      for (int y = x + 1; y < 4; y++)\n      if (d.dma_grid[ch][x] == d.dma_grid[ch][y]) begin\n        $display(\"FAIL: channel %0d has a repeated pointer at trial %0d: %p\", ch, t,\n                 d.dma_grid[ch]);\n        bad_found = 1;\n      end\n\n      for (int slot = 0; slot < 4; slot++)\n      for (int x = 0; x < 4; x++)\n      for (int y = x + 1; y < 4; y++)\n      if (d.dma_grid[x][slot] == d.dma_grid[y][slot]) begin\n        $display(\"FAIL: slot %0d has a repeated pointer across channels at trial %0d\", slot, t);\n        bad_found = 1;\n      end\n\n      if (d.qos_mode == d.BURST_MODE) burst_cnt++;\n      else sparse_cnt++;\n\n      if (d.qos_mode == d.SPARSE_MODE) begin\n        for (int ch = 0; ch < 4; ch++)\n        for (int slot = 0; slot < 4; slot++)\n        if (d.dma_grid[ch][slot] < 1 || d.dma_grid[ch][slot] > 20) begin\n          $display(\"FAIL: SPARSE_MODE dma_grid[%0d][%0d]=%0d outside [1:20] at trial %0d\", ch,\n                   slot, d.dma_grid[ch][slot], t);\n          bad_found = 1;\n        end\n      end else begin\n        automatic int union_sum;\n        union_sum = d.dma_grid[1][0] + d.dma_grid[1][1] + d.dma_grid[1][2] + d.dma_grid[1][3]\n                  + d.dma_grid[0][3] + d.dma_grid[2][3] + d.dma_grid[3][3];\n        if (union_sum <= 1000) begin\n          $display(\"FAIL: BURST_MODE row1-union-col3 sum=%0d, expected > 1000 at trial %0d\",\n                   union_sum, t);\n          bad_found = 1;\n        end\n      end\n    end\n\n    if (bad_found) $fatal(1);\n\n    if (burst_cnt < (total * 65 / 100) || burst_cnt > (total * 75 / 100)) begin\n      $display(\"FAIL: BURST_MODE %0d/%0d (%0d%%), expected roughly 70%%\", burst_cnt, total,\n               (burst_cnt * 100) / total);\n      $fatal(1);\n    end\n\n    $display(\"PASS: %0d trials -- BURST_MODE=%0d%% SPARSE_MODE=%0d%%, all row/col uniqueness, \",\n             total, (burst_cnt * 100) / total, (sparse_cnt * 100) / total);\n    $display(\"      mode bounds, and cross-sum requirements held\");\n    $finish;\n  end\nendmodule\n"
  },
  {
   "slug": "unchecked_randomize_hides_unsat_conflict",
@@ -1121,6 +1121,214 @@
   "fix": "@@ -6,5 +6,5 @@\n \n   function new();\n-    credits        = DEPTH - 1;  // 15\n+    credits        = DEPTH;  // 16\n     flits_received = 0;\n   endfunction\n",
   "browser": true,
   "checker": "// ---8<--- checker below: don't edit ---\n\nmodule top;\n  initial begin\n    link_model link = new();\n    int sent = 0;\n    int attempts = 0;\n\n    while (link.flits_received < link_model::DEPTH && attempts < 1000) begin\n      if (link.send_burst_flit()) sent++;\n      attempts++;\n    end\n\n    if (link.flits_received != link_model::DEPTH) begin\n      $display($sformatf({\"FAIL: burst never completed -- stuck at %0d/%0d flits after %0d \",\n                          \"attempts, credits=%0d (this is the deadlock: sender has no credits, \",\n                          \"receiver is still waiting for the flit the sender can't send)\"},\n                           link.flits_received, link_model::DEPTH, attempts, link.credits));\n      $fatal(1);\n    end\n\n    $display($sformatf({\"PASS: burst completed, %0d/%0d flits sent in %0d attempts, \",\n                        \"%0d credits remaining\"}, sent, link_model::DEPTH, attempts, link.credits));\n    $finish;\n  end\nendmodule\n"
+ },
+ {
+  "slug": "classifier_stimulus_fuzzer",
+  "track": "sv",
+  "order": 13,
+  "difficulty": 4,
+  "digest": "59f094e3130d57539f31d9e44179fb1c6c754aac28e8fe7db40feaf5652c5a76",
+  "tags": [
+   "write-from-scratch",
+   "requires-patched-verilator",
+   "broken-on-upstream-master",
+   "multi-constraint",
+   "statistical",
+   "array",
+   "enum"
+  ],
+  "path": "exercises/sv/classifier_stimulus_fuzzer.sv",
+  "title": "Stimulus for a packet classifier: lanes, IDs, a tag window, and a traffic class",
+  "spec": [
+   {
+    "p": "A classifier maps every packet to a queue from four pieces of stimulus: a per-lane power mode, a pair of scalar IDs plus a port array that must all differ, an 8-entry tag history with a sliding 4-entry window, and a traffic class. The class is drawn first and steers the rest: control packets force every lane to TURBO, so settle cls before prio and correlate them."
+   },
+   {
+    "p": "Fix the class below."
+   },
+   {
+    "p": "Requirements, on every randomize() call:"
+   },
+   {
+    "items": [
+     "1. Every prio[i] is RUN or TURBO (never IDLE, never an undeclared value).",
+     "2. id_a, id_b, ports[0], ports[1] are pairwise distinct.",
+     "3. hist[2], hist[3], hist[4], hist[5] are pairwise distinct.",
+     "4. cls is one of -1, 0, 1, or 5.",
+     "5. When cls is 5, every prio[i] is TURBO."
+    ]
+   },
+   {
+    "p": "Over the whole run:"
+   },
+   {
+    "items": [
+     "6. Each cls value lands within +-30% of 500 hits.",
+     "7. prio shows both RUN and TURBO; id_a and hist[2] each take several values."
+    ]
+   }
+  ],
+  "uvm": false,
+  "needs_patched_verilator": true,
+  "code": "typedef enum bit [2:0] {\n  IDLE  = 1,\n  RUN   = 3,\n  TURBO = 6\n} prio_e;\n\nclass ClassifierStimulus;\n  rand prio_e prio[4];\n  rand bit [3:0] id_a, id_b;\n  rand bit [3:0] ports[2];\n  rand bit [2:0] hist[8];\n  rand int cls;\n\n  // no lane may be IDLE\n\n  // one unique{} over the two scalar IDs and the port array together\n\n  // one unique{} over a 4-entry slice of hist covering hist[2] through hist[5]\n\n  // cls is -1, 0, 1, or 5, all equally likely\n\n  // control packets force every lane to TURBO, with cls settled first\nendclass\n",
+  "support": [],
+  "solution": "typedef enum bit [2:0] {\n  IDLE  = 1,\n  RUN   = 3,\n  TURBO = 6\n} prio_e;\n\nclass ClassifierStimulus;\n  rand prio_e prio[4];\n  rand bit [3:0] id_a, id_b;\n  rand bit [3:0] ports[2];\n  rand bit [2:0] hist[8];\n  rand int cls;\n\n  // no lane may be IDLE\n  constraint c_prio {foreach (prio[i]) prio[i] != IDLE;}\n\n  // one unique{} over the two scalar IDs and the port array together\n  constraint c_ids {unique {id_a, id_b, ports};}\n\n  // one unique{} over a 4-entry slice of hist covering hist[2] through hist[5]\n  constraint c_window {unique {hist[2+:4]};}\n\n  // cls is -1, 0, 1, or 5, all equally likely\n  constraint c_cls {\n    cls dist {\n      [-1 : 1] := 1,\n      5 := 1\n    };\n  }\n\n  // control packets force every lane to TURBO, with cls settled first\n  constraint c_order {solve cls before prio;}\n  constraint c_corr {foreach (prio[i]) (cls == 5) -> prio[i] == TURBO;}\nendclass\n",
+  "fix": "@@ -13,11 +13,22 @@\n \n   // no lane may be IDLE\n+  constraint c_prio {foreach (prio[i]) prio[i] != IDLE;}\n \n   // one unique{} over the two scalar IDs and the port array together\n+  constraint c_ids {unique {id_a, id_b, ports};}\n \n   // one unique{} over a 4-entry slice of hist covering hist[2] through hist[5]\n+  constraint c_window {unique {hist[2+:4]};}\n \n   // cls is -1, 0, 1, or 5, all equally likely\n+  constraint c_cls {\n+    cls dist {\n+      [-1 : 1] := 1,\n+      5 := 1\n+    };\n+  }\n \n   // control packets force every lane to TURBO, with cls settled first\n+  constraint c_order {solve cls before prio;}\n+  constraint c_corr {foreach (prio[i]) (cls == 5) -> prio[i] == TURBO;}\n endclass\n",
+  "browser": true,
+  "checker": "// ---8<--- checker below: don't edit ---\n\nmodule top;\n  function automatic bit window_distinct(bit [2:0] e0, bit [2:0] e1, bit [2:0] e2, bit [2:0] e3);\n    return e0 != e1 && e0 != e2 && e0 != e3 && e1 != e2 && e1 != e3 && e2 != e3;\n  endfunction\n\n  initial begin\n    ClassifierStimulus m;\n    int total = 2000;\n    int cnt[int];\n    bit seen_run = 0, seen_turbo = 0;\n    bit [15:0] seen_ida = 0;\n    bit [ 7:0] seen_h2 = 0;\n\n    for (int t = 0; t < total; t++) begin\n      m = new();\n      if (m.randomize() == 0) begin\n        $display(\"FAIL: randomize() returned 0 at trial %0d\", t);\n        $fatal(1);\n      end\n\n      foreach (m.prio[i])\n      if (!(m.prio[i] inside {RUN, TURBO})) begin\n        $display(\"FAIL: prio[%0d]=%0d is IDLE or undeclared at trial %0d\", i, m.prio[i], t);\n        $fatal(1);\n      end else if (m.prio[i] == RUN) begin\n        seen_run = 1;\n      end else begin\n        seen_turbo = 1;\n      end\n\n      if (m.id_a == m.id_b || m.id_a == m.ports[0] || m.id_a == m.ports[1]\n          || m.id_b == m.ports[0] || m.id_b == m.ports[1]\n          || m.ports[0] == m.ports[1]) begin\n        $display(\"FAIL: ids collide at trial %0d: a=%0d b=%0d ports=%p\", t, m.id_a, m.id_b,\n                 m.ports);\n        $fatal(1);\n      end\n\n      if (!window_distinct(m.hist[2], m.hist[3], m.hist[4], m.hist[5])) begin\n        $display(\"FAIL: hist window not distinct at trial %0d: %p\", t, m.hist);\n        $fatal(1);\n      end\n\n      if (m.cls != -1 && m.cls != 0 && m.cls != 1 && m.cls != 5) begin\n        $display(\"FAIL: cls=%0d outside {-1, 0, 1, 5} at trial %0d\", m.cls, t);\n        $fatal(1);\n      end\n\n      if (m.cls == 5)\n        foreach (m.prio[i])\n        if (m.prio[i] != TURBO) begin\n          $display(\"FAIL: control packet with prio[%0d]=%0d at trial %0d\", i, m.prio[i], t);\n          $fatal(1);\n        end\n\n      cnt[m.cls]++;\n      seen_ida[m.id_a]   = 1;\n      seen_h2[m.hist[2]] = 1;\n    end\n\n    if (cnt.num() != 4) begin\n      $display(\"FAIL: only %0d distinct cls values over %0d trials, expected 4\", cnt.num(), total);\n      $fatal(1);\n    end\n\n    foreach (cnt[v]) begin\n      if (cnt[v] < 350 || cnt[v] > 650) begin\n        $display(\"FAIL: cls %0d hit %0d/2000 times, expected 500 +-30%%\", v, cnt[v]);\n        $fatal(1);\n      end\n    end\n\n    if (!seen_run || !seen_turbo) begin\n      $display(\"FAIL: saw RUN=%0d TURBO=%0d over %0d trials, expected both\", seen_run, seen_turbo,\n               total);\n      $fatal(1);\n    end\n\n    if ($countones(seen_ida) < 2 || $countones(seen_h2) < 2) begin\n      $display(\"FAIL: id_a took %0d values and hist[2] %0d over %0d trials, expected both to vary\",\n               $countones(seen_ida), $countones(seen_h2), total);\n      $fatal(1);\n    end\n\n    $display(\"PASS: %0d trials -- lanes, ids, window, class split, and correlation held\", total);\n    $finish;\n  end\nendmodule\n"
+ },
+ {
+  "slug": "stride_allocator_corners",
+  "track": "sv",
+  "order": 14,
+  "difficulty": 3,
+  "digest": "bbc2160417d9a07f599524ba5a2533dd6a3341cda32e4977302deffd15b8a982",
+  "tags": [
+   "write-from-scratch",
+   "requires-patched-verilator",
+   "broken-on-upstream-master",
+   "multi-constraint",
+   "operators"
+  ],
+  "path": "exercises/sv/stride_allocator_corners.sv",
+  "title": "A strided allocator: negative offsets by modulo, buffer sizes by power fit",
+  "spec": [
+   {
+    "p": "A testbench sizes strided buffers two ways. Lanes come from a negative offset's remainder by 4, which keeps the dividend's sign; buffer sizes come from fitting a base and an exponent to b ** e == 81, worked mod 256 the way 8-bit arithmetic wraps. The checker replays both equations with the native operators, so the solver has to agree with plain evaluation bit for bit."
+   },
+   {
+    "p": "Fix the class below."
+   },
+   {
+    "p": "Requirements, on every randomize() call:"
+   },
+   {
+    "items": [
+     "1. off is in [-10:10] and off % 4 == -3 by plain Verilog evaluation.",
+     "2. 8'(b ** e) == 81 by plain Verilog evaluation, with b > 1 and e > 1."
+    ]
+   },
+   {
+    "p": "Over the whole run:"
+   },
+   {
+    "items": [
+     "3. off takes both -7 and -3; e takes at least two values.",
+     "4. Pinning off to 0, or (b, e) to (3, 3), is correctly unsatisfiable."
+    ]
+   }
+  ],
+  "uvm": false,
+  "needs_patched_verilator": true,
+  "code": "class StrideAllocator;\n  rand bit signed [7:0] off;\n  rand bit [7:0] b;\n  rand bit [3:0] e;\n\n  // off ranges over [-10:10] with a remainder of -3 by 4\n\n  // b and e fit b ** e == 81 with b > 1 and e > 1\nendclass\n",
+  "support": [],
+  "solution": "class StrideAllocator;\n  rand bit signed [7:0] off;\n  rand bit [7:0] b;\n  rand bit [3:0] e;\n\n  // off ranges over [-10:10] with a remainder of -3 by 4\n  constraint c_mod {\n    off inside {[-10 : 10]};\n    off % 4 == -3;\n  }\n\n  // b and e fit b ** e == 81 with b > 1 and e > 1\n  constraint c_pow {\n    b ** e == 8'd81;\n    b > 1;\n    e > 1;\n  }\nendclass\n",
+  "fix": "@@ -5,5 +5,14 @@\n \n   // off ranges over [-10:10] with a remainder of -3 by 4\n+  constraint c_mod {\n+    off inside {[-10 : 10]};\n+    off % 4 == -3;\n+  }\n \n   // b and e fit b ** e == 81 with b > 1 and e > 1\n+  constraint c_pow {\n+    b ** e == 8'd81;\n+    b > 1;\n+    e > 1;\n+  }\n endclass\n",
+  "browser": true,
+  "checker": "// ---8<--- checker below: don't edit ---\n\nmodule top;\n  initial begin\n    StrideAllocator m;\n    int total = 100;\n    bit seen_neg7 = 0, seen_neg3 = 0;\n    bit [15:0] seen_e = 0;\n\n    for (int t = 0; t < total; t++) begin\n      m = new();\n      if (m.randomize() == 0) begin\n        $display(\"FAIL: randomize() returned 0 at trial %0d\", t);\n        $fatal(1);\n      end\n\n      if (m.off < -10 || m.off > 10 || m.off % 4 != -3) begin\n        $display(\"FAIL: off=%0d violates the range or the remainder at trial %0d\", m.off, t);\n        $fatal(1);\n      end\n\n      if (m.off == -7) seen_neg7 = 1;\n      else if (m.off == -3) seen_neg3 = 1;\n      else begin\n        $display(\"FAIL: off=%0d is outside {-7, -3} at trial %0d\", m.off, t);\n        $fatal(1);\n      end\n\n      if (8'(m.b ** m.e) != 8'd81 || m.b <= 1 || m.e <= 1) begin\n        $display(\"FAIL: b=%0d e=%0d violates b ** e == 81 with b > 1, e > 1 at trial %0d\", m.b,\n                 m.e, t);\n        $fatal(1);\n      end\n\n      seen_e[m.e] = 1;\n    end\n\n    if (!seen_neg7 || !seen_neg3) begin\n      $display(\"FAIL: saw -7=%0d -3=%0d over %0d trials, expected both\", seen_neg7, seen_neg3,\n               total);\n      $fatal(1);\n    end\n\n    if ($countones(seen_e) < 2) begin\n      $display(\"FAIL: e took %0d distinct values over %0d trials, expected at least 2\",\n               $countones(seen_e), total);\n      $fatal(1);\n    end\n\n    m = new();\n    if (m.randomize() with {off == 8'sd0;} != 0) begin\n      $display(\"FAIL: off == 0 should be unsatisfiable under off %% 4 == -3\");\n      $fatal(1);\n    end\n\n    if (m.randomize() with {\n          b == 8'd3;\n          e == 4'd3;\n        } != 0) begin\n      $display(\"FAIL: b == 3, e == 3 should be unsatisfiable under b ** e == 81\");\n      $fatal(1);\n    end\n\n    $display(\"PASS: %0d trials -- modulo and power matched native, UNSAT detected\", total);\n    $finish;\n  end\nendmodule\n"
+ },
+ {
+  "slug": "regression_driver_round",
+  "track": "sv",
+  "order": 15,
+  "difficulty": 4,
+  "digest": "44656a151a0d906eb73554aacd54867b8c574543c0212e91474a3117939413e4",
+  "tags": [
+   "requires-patched-verilator",
+   "broken-on-upstream-master",
+   "multi-constraint",
+   "statistical",
+   "cross-call-state",
+   "lifecycle-hook"
+  ],
+  "path": "exercises/sv/regression_driver_round.sv",
+  "title": "A regression driver: pick a class, aim a copy at it, retarget the live handle",
+  "spec": [
+   {
+    "p": "Each round of this driver does three jobs. It picks a traffic class with a randcase whose weights spend shaper credits, so every weight runs exactly once. It solves a throwaway copy of the golden source toward a goal the picked class selects, while the source keeps its own values. And it repoints a rand handle at the round's live port config, which must solve while the idle config keeps its sentinel."
+   },
+   {
+    "p": "Fix the two classes and the randcase below."
+   },
+   {
+    "p": "Requirements, on every one of 600 rounds:"
+   },
+   {
+    "items": [
+     "1. The weight function runs exactly 3 times; class 1 is never picked.",
+     "2. Source and copy both solve; the copy holds its goal, the source keeps its own goal after the copy is randomized.",
+     "3. The live target's x equals y + 3; the idle config still holds 0."
+    ]
+   },
+   {
+    "p": "Over the whole run:"
+   },
+   {
+    "items": [
+     "4. Class 0 lands within +-30% of 150 picks, class 2 within +-30% of 450."
+    ]
+   }
+  ],
+  "uvm": false,
+  "needs_patched_verilator": true,
+  "code": "class Sub;\n  rand bit [6:0] x;\nendclass\n\nclass Holder;\n  rand Sub h;\n  rand bit [5:0] y;\n\n  // the live target's x tracks y plus 3\nendclass\n\nclass Goal;\n  typedef struct {rand bit [6:0] f;} goal_t;\n  rand goal_t s;\n  rand bit [6:0] y;\n  bit [6:0] goal;\n\n  // the struct field and y both follow the goal\nendclass\n\nmodule top;\n  int calls;\n  function int weightfunc(int w);\n    ++calls;\n    return w;\n  endfunction\n\n  int counts[3];\n\n  task automatic pick(output int cls);\n    calls = 0;\n    randcase\n      weightfunc(1): cls = 0;\n      weightfunc(2): cls = 1;\n      weightfunc(3): cls = 2;\n    endcase\n  endtask\n",
+  "support": [],
+  "solution": "class Sub;\n  rand bit [6:0] x;\nendclass\n\nclass Holder;\n  rand Sub h;\n  rand bit [5:0] y;\n\n  // the live target's x tracks y plus 3\n  constraint c_target {h.x == 7'(y) + 7'd3;}\nendclass\n\nclass Goal;\n  typedef struct {rand bit [6:0] f;} goal_t;\n  rand goal_t s;\n  rand bit [6:0] y;\n  bit [6:0] goal;\n\n  // the struct field and y both follow the goal\n  constraint c_goal {\n    s.f == goal;\n    y == s.f;\n  }\nendclass\n\nmodule top;\n  int calls;\n  function int weightfunc(int w);\n    ++calls;\n    return w;\n  endfunction\n\n  int counts[3];\n\n  task automatic pick(output int cls);\n    calls = 0;\n    randcase\n      weightfunc(1): cls = 0;\n      weightfunc(0): cls = 1;\n      weightfunc(3): cls = 2;\n    endcase\n  endtask\n",
+  "fix": "@@ -8,4 +8,5 @@\n \n   // the live target's x tracks y plus 3\n+  constraint c_target {h.x == 7'(y) + 7'd3;}\n endclass\n \n@@ -17,4 +18,8 @@\n \n   // the struct field and y both follow the goal\n+  constraint c_goal {\n+    s.f == goal;\n+    y == s.f;\n+  }\n endclass\n \n@@ -32,5 +37,5 @@\n     randcase\n       weightfunc(1): cls = 0;\n-      weightfunc(2): cls = 1;\n+      weightfunc(0): cls = 1;\n       weightfunc(3): cls = 2;\n     endcase\n",
+  "browser": true,
+  "checker": "// ---8<--- checker below: don't edit ---\n\n  initial begin\n    Holder o;\n    Sub s1, s2;\n    Goal src, cp;\n    int total = 600;\n\n    o  = new();\n    s1 = new();\n    s2 = new();\n\n    for (int t = 0; t < total; t++) begin\n      automatic int cls;\n      automatic int want;\n      automatic Sub target;\n      automatic Sub idle;\n      pick(cls);\n\n      if (calls != 3) begin\n        $display(\"FAIL: weight function ran %0d times at round %0d, expected 3\", calls, t);\n        $fatal(1);\n      end\n      counts[cls]++;\n\n      src = new();\n      src.goal = 7'(11 + (t % 20));\n      if (src.randomize() == 0) begin\n        $display(\"FAIL: source randomize() returned 0 at round %0d\", t);\n        $fatal(1);\n      end\n\n      if (src.s.f != src.goal || src.y != src.goal) begin\n        $display(\"FAIL: source s.f=%0d y=%0d at round %0d, expected goal %0d\", src.s.f, src.y, t,\n                 src.goal);\n        $fatal(1);\n      end\n\n      cp = new src;\n      cp.goal = (cls == 2) ? 7'(60 + (t % 20)) : 7'(30 + (t % 20));\n      if (cp.randomize() == 0) begin\n        $display(\"FAIL: copy randomize() returned 0 at round %0d\", t);\n        $fatal(1);\n      end\n\n      if (cp.s.f != cp.goal || cp.y != cp.goal) begin\n        $display(\"FAIL: copy s.f=%0d y=%0d at round %0d, expected goal %0d\", cp.s.f, cp.y, t,\n                 cp.goal);\n        $fatal(1);\n      end\n\n      if (src.s.f != src.goal || src.y != src.goal) begin\n        $display(\"FAIL: source corrupted to s.f=%0d y=%0d at round %0d\", src.s.f, src.y, t);\n        $fatal(1);\n      end\n\n      s1.x = 0;\n      s2.x = 0;\n      if (t % 2 == 0) begin\n        o.h = s1;\n        target = s1;\n        idle = s2;\n      end else begin\n        o.h = s2;\n        target = s2;\n        idle = s1;\n      end\n\n      if (o.randomize() == 0) begin\n        $display(\"FAIL: holder randomize() returned 0 at round %0d\", t);\n        $fatal(1);\n      end\n\n      want = 7'(o.y) + 7'd3;\n      if (target.x != want) begin\n        $display(\"FAIL: target x=%0d at round %0d, expected y + 3 = %0d\", target.x, t, want);\n        $fatal(1);\n      end\n\n      if (idle.x != 0) begin\n        $display(\"FAIL: idle config x=%0d at round %0d, expected sentinel 0\", idle.x, t);\n        $fatal(1);\n      end\n    end\n\n    if (counts[1] != 0) begin\n      $display(\"FAIL: class 1 picked %0d times, expected 0\", counts[1]);\n      $fatal(1);\n    end\n\n    if (counts[0] < 105 || counts[0] > 195) begin\n      $display(\"FAIL: class 0 picked %0d/600 times, expected 150 +-30%%\", counts[0]);\n      $fatal(1);\n    end\n\n    if (counts[2] < 315 || counts[2] > 585) begin\n      $display(\"FAIL: class 2 picked %0d/600 times, expected 450 +-30%%\", counts[2]);\n      $fatal(1);\n    end\n\n    $display(\"PASS: %0d rounds -- picks, copies, and retargets all held\", total);\n    $finish;\n  end\nendmodule\n"
+ },
+ {
+  "slug": "memory_audit_indexed_reads",
+  "track": "sv",
+  "order": 16,
+  "difficulty": 4,
+  "digest": "4e594c2cdf828ba550c66de3e0585e5e42e7c5480c1be68409431106d95b3c4e",
+  "tags": [
+   "write-from-scratch",
+   "requires-patched-verilator",
+   "broken-on-upstream-master",
+   "multi-constraint",
+   "array"
+  ],
+  "path": "exercises/sv/memory_audit_indexed_reads.sv",
+  "title": "A memory audit: every indexed read must agree, whatever the index kind",
+  "spec": [
+   {
+    "p": "A scoreboard memory serves indexed reads from four structures at once: a 4-slot packet buffer read by a 2-bit index, an 8-deep retry queue read by a 3-bit index, a 3-entry port-object file read by a picked index, and two oddly-bounded tables read through index-weighted reductions. The audit pins one read per structure and replays each natively."
+   },
+   {
+    "p": "Fix the class below."
+   },
+   {
+    "p": "Requirements, on every randomize() call:"
+   },
+   {
+    "items": [
+     "1. dyn holds 4 slots, q holds 8, pick is in [1:3].",
+     "2. dyn[idx] == 99 and q[qidx] == 98.",
+     "3. probe == h[pick].x.",
+     "4. Every desc[i] is in [1:7] and desc[3] == 5.",
+     "5. 2*asc[2] + 3*asc[3] + 4*asc[4] + 5*asc[5] == 120."
+    ]
+   },
+   {
+    "p": "Over the whole run:"
+   },
+   {
+    "items": [
+     "6. idx, qidx, and pick each take several values; desc[2] and asc[2] vary."
+    ]
+   }
+  ],
+  "uvm": false,
+  "needs_patched_verilator": true,
+  "code": "class Item;\n  rand bit [6:0] x;\nendclass\n\nclass MemAudit;\n  rand bit [1:0] idx;\n  rand bit [2:0] qidx;\n  rand bit [6:0] dyn[];\n  rand bit [6:0] q[$];\n  rand int pick;\n  rand Item h[1:3];\n  rand bit [6:0] probe;\n  rand bit [4:0] desc[3:1];\n  rand bit [4:0] asc[2:5];\n\n  constraint sizes {\n    dyn.size() == 4;\n    q.size() == 8;\n  }\n  constraint c_range {pick inside {[1 : 3]};}\n\n  // slot idx of the buffer reads 99; slot qidx of the queue reads 98\n\n  // the probe follows the picked port's counter\n\n  // desc stays in [1:7] with an indexed pick of desc[3] == 5\n\n  // the index-weighted sum over asc totals 120\n\n  function new();\n    foreach (h[i]) h[i] = new;\n  endfunction\nendclass\n",
+  "support": [],
+  "solution": "class Item;\n  rand bit [6:0] x;\nendclass\n\nclass MemAudit;\n  rand bit [1:0] idx;\n  rand bit [2:0] qidx;\n  rand bit [6:0] dyn[];\n  rand bit [6:0] q[$];\n  rand int pick;\n  rand Item h[1:3];\n  rand bit [6:0] probe;\n  rand bit [4:0] desc[3:1];\n  rand bit [4:0] asc[2:5];\n\n  constraint sizes {\n    dyn.size() == 4;\n    q.size() == 8;\n  }\n  constraint c_range {pick inside {[1 : 3]};}\n\n  // slot idx of the buffer reads 99; slot qidx of the queue reads 98\n  constraint c_slots {\n    dyn[idx] == 7'd99;\n    q[qidx] == 7'd98;\n  }\n\n  // the probe follows the picked port's counter\n  constraint c_probe {probe == h[pick].x;}\n\n  // desc stays in [1:7] with an indexed pick of desc[3] == 5\n  constraint c_desc {\n    foreach (desc[i]) desc[i] inside {[1 : 7]};\n    desc.sum() with (item.index == 3 ? int'(item) : 0) == 5;\n  }\n\n  // the index-weighted sum over asc totals 120\n  constraint c_asc {asc.sum() with (int'(item) * item.index) == 120;}\n\n  function new();\n    foreach (h[i]) h[i] = new;\n  endfunction\nendclass\n",
+  "fix": "@@ -21,10 +21,20 @@\n \n   // slot idx of the buffer reads 99; slot qidx of the queue reads 98\n+  constraint c_slots {\n+    dyn[idx] == 7'd99;\n+    q[qidx] == 7'd98;\n+  }\n \n   // the probe follows the picked port's counter\n+  constraint c_probe {probe == h[pick].x;}\n \n   // desc stays in [1:7] with an indexed pick of desc[3] == 5\n+  constraint c_desc {\n+    foreach (desc[i]) desc[i] inside {[1 : 7]};\n+    desc.sum() with (item.index == 3 ? int'(item) : 0) == 5;\n+  }\n \n   // the index-weighted sum over asc totals 120\n+  constraint c_asc {asc.sum() with (int'(item) * item.index) == 120;}\n \n   function new();\n",
+  "browser": true,
+  "checker": "// ---8<--- checker below: don't edit ---\n\nmodule top;\n  initial begin\n    MemAudit m;\n    int total = 60;\n    bit [3:0] seen_idx = 0;\n    bit [7:0] seen_qidx = 0;\n    bit [3:0] seen_pick = 0;\n    bit [31:0] seen_d2 = 0;\n    bit [31:0] seen_a2 = 0;\n\n    for (int t = 0; t < total; t++) begin\n      automatic int wsum;\n      m = new();\n      if (m.randomize() == 0) begin\n        $display(\"FAIL: randomize() returned 0 at trial %0d\", t);\n        $fatal(1);\n      end\n\n      if (m.dyn.size() != 4 || m.q.size() != 8) begin\n        $display(\"FAIL: sizes dyn=%0d q=%0d at trial %0d, expected 4 and 8\", m.dyn.size(),\n                 m.q.size(), t);\n        $fatal(1);\n      end\n\n      if (m.dyn[m.idx] != 7'd99) begin\n        $display(\"FAIL: dyn[%0d]=%0d at trial %0d, expected 99\", m.idx, m.dyn[m.idx], t);\n        $fatal(1);\n      end\n\n      if (m.q[m.qidx] != 7'd98) begin\n        $display(\"FAIL: q[%0d]=%0d at trial %0d, expected 98\", m.qidx, m.q[m.qidx], t);\n        $fatal(1);\n      end\n\n      if (m.probe != m.h[m.pick].x) begin\n        $display(\"FAIL: probe=%0d but h[%0d].x=%0d at trial %0d\", m.probe, m.pick, m.h[m.pick].x,\n                 t);\n        $fatal(1);\n      end\n\n      foreach (m.desc[i])\n      if (m.desc[i] < 1 || m.desc[i] > 7) begin\n        $display(\"FAIL: desc[%0d]=%0d outside [1:7] at trial %0d\", i, m.desc[i], t);\n        $fatal(1);\n      end\n\n      if (m.desc[3] != 5) begin\n        $display(\"FAIL: desc[3]=%0d at trial %0d, expected 5\", m.desc[3], t);\n        $fatal(1);\n      end\n\n      wsum = 2 * m.asc[2] + 3 * m.asc[3] + 4 * m.asc[4] + 5 * m.asc[5];\n      if (wsum != 120) begin\n        $display(\"FAIL: weighted asc sum=%0d at trial %0d, expected 120\", wsum, t);\n        $fatal(1);\n      end\n\n      seen_idx[m.idx] = 1;\n      seen_qidx[m.qidx] = 1;\n      seen_pick[m.pick] = 1;\n      seen_d2[m.desc[2]] = 1;\n      seen_a2[m.asc[2]] = 1;\n    end\n\n    if ($countones(seen_idx) < 2 || $countones(seen_qidx) < 2 || $countones(seen_pick) < 2) begin\n      $display(\n          \"FAIL: idx took %0d, qidx %0d, pick %0d values over %0d trials, expected all to vary\",\n          $countones(seen_idx), $countones(seen_qidx), $countones(seen_pick), total);\n      $fatal(1);\n    end\n\n    if ($countones(seen_d2) < 2 || $countones(seen_a2) < 2) begin\n      $display(\n          \"FAIL: desc[2] took %0d values and asc[2] %0d over %0d trials, expected both to vary\",\n          $countones(seen_d2), $countones(seen_a2), total);\n      $fatal(1);\n    end\n\n    $display(\"PASS: %0d trials -- all four indexed reads agreed, indices varied\", total);\n    $finish;\n  end\nendmodule\n"
  },
  {
   "slug": "factory_override",

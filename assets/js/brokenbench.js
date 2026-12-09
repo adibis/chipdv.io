@@ -162,6 +162,9 @@
   const whereSelect = root.querySelector("[data-change=where]");
   whereSelect.value = store.get("bb:where") === "local" ? "local"
     : engine && store.get("bb:browser") !== "off" ? "browser" : "server";
+  // An exercise stock Verilator gets wrong offers only the browser, whatever
+  // was picked on another page.
+  if (whereSelect.selectedOptions[0]?.disabled) whereSelect.value = "browser";
   const onMachine = () => !override && whereSelect.value === "local";
   const inBrowser = () => !override && engine && whereSelect.value === "browser";
   const api = () => override || (local || onMachine() ? LOCAL_RUNNER : data.api);
@@ -452,7 +455,8 @@
       progress.stop();
       if (inBrowser()) {
         event("bb_run", { status: "error", where: "browser" });
-        show("error", `The simulator in this browser failed: ${e.message}. Choose "Run on chipdv.io" to use the server instead.`, "");
+        const fallback = whereSelect.querySelector("[value=server]").disabled ? "" : ` Choose "Run on chipdv.io" to use the server instead.`;
+        show("error", `The simulator in this browser failed: ${e.message}.${fallback}`, "");
         return;
       }
       event("bb_run", { status: "unreachable" });

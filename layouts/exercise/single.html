@@ -29,7 +29,7 @@
           <ol>
             {{- range where $all "track" $t.id }}
             <li{{ if eq .slug $ex.slug }} aria-current="page"{{ end }}><a href="../{{ .slug }}/" data-slug="{{ .slug }}"
-              {{- with .difficulty }} data-difficulty="{{ . }}"{{ end }}{{ if .needs_patched_verilator }} data-norun{{ end }}>
+              {{- with .difficulty }} data-difficulty="{{ . }}"{{ end }}{{ if and .needs_patched_verilator (not .browser) }} data-norun{{ end }}>
               <span>{{ .title | markdownify }}{{ with .difficulty }} {{ partial "brokenbench/difficulty.html" . }}{{ end }}{{ with index $walkmap .slug }} <span class="bb-walk-mark">walk</span>{{ end }}</span></a></li>
             {{- end }}
           </ol>
@@ -56,8 +56,10 @@
     <h1>{{ $ex.title | markdownify }}</h1>
     <div class="bb-tags">{{ with $ex.difficulty }}{{ partial "brokenbench/difficulty.html" . }}{{ end }}{{ range $i, $t := $ex.tags }}{{ if $i }} / {{ end }}{{ $t }}{{ end }}
       {{- if and $ex.uvm (not $ex.needs_patched_verilator) }}<span class="bb-wait" title="Each run compiles the UVM library along with your code: about 2 minutes on chipdv.io, under 30 s on a fast laptop">UVM &middot; runs take about 2 minutes</span>{{ end }}</div>
-    {{- if $ex.needs_patched_verilator }}
-    <p class="bb-note">This one needs a Verilator fix that's still under review upstream (<a href="https://github.com/verilator/verilator/pull/8100">verilator#8100</a>): without it the compiler crashes on <code>unique{}</code> over a row of a 2D array. Run is off until it merges.</p>
+    {{- if and $ex.needs_patched_verilator $ex.browser }}
+    <p class="bb-note">Runs in this browser only, for now. Stock Verilator gets this one wrong, and it's what grades runs on chipdv.io and on your own machine, so those two are off until the fixes land upstream.</p>
+    {{- else if $ex.needs_patched_verilator }}
+    <p class="bb-note">This one needs Verilator fixes that haven't landed upstream yet: stock Verilator gets it wrong, so Run is off until they do.</p>
     {{- end }}
 
     {{- with $walks }}
@@ -153,8 +155,9 @@
       <label class="bb-theme"><span class="bb-sr">Where runs build</span>
         <select data-change="where" title="Where your code is compiled and run">
           {{- if $ex.browser }}<option value="browser">Run in this browser</option>{{ end }}
-          <option value="server">Run on chipdv.io</option>
-          <option value="local">Run on my machine</option>
+          {{- $verilator := not $ex.needs_patched_verilator }}
+          <option value="server"{{ if not $verilator }} disabled{{ end }}>Run on chipdv.io{{ if not $verilator }} (needs a Verilator fix){{ end }}</option>
+          <option value="local"{{ if not $verilator }} disabled{{ end }}>Run on my machine{{ if not $verilator }} (needs a Verilator fix){{ end }}</option>
         </select>
       </label>
       <label class="bb-theme"><span class="bb-sr">Editor theme</span>
@@ -170,7 +173,7 @@
       </label>
       <button type="button" class="bb-btn bb-btn-reset" data-action="reset" title="Start again from the original code">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>Reset</button>
-      <button type="button" class="bb-btn bb-btn-run" data-action="run"{{ if $ex.needs_patched_verilator }} disabled{{ end }}>
+      <button type="button" class="bb-btn bb-btn-run" data-action="run"{{ if and $ex.needs_patched_verilator (not $ex.browser) }} disabled{{ end }}>
         <svg class="bb-ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg><span class="bb-spin" aria-hidden="true"></span>
         Run<kbd>Ctrl&nbsp;&crarr;</kbd></button>
     </div>

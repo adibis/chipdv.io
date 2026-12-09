@@ -51,8 +51,10 @@ params:
   # 127.0.0.1:8787 instead (see assets/js/brokenbench.js).
   brokenbench:
     api: "https://run.chipdv.io"
-    # Xezim compiled to WebAssembly, for exercises that run in the browser.
-    xezim: "/bb-xezim/0.11.7/"
+    # Xezim compiled to WebAssembly, for exercises that run in the browser:
+    # 0.11.7 with the constraint-solver fixes the patched-Verilator exercises
+    # need, until an Xezim release carries them.
+    xezim: "/bb-xezim/0.11.7-bb1/"
 
   displayUpdatedDate: true
   dateFormat: "January 2, 2006"
