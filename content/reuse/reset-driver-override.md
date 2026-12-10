@@ -111,4 +111,4 @@ set_type_override_by_type(vif_reset_driver::get_type(), csr_reset_driver::get_ty
 
 ---
 
-*Next: [Boundary Assertions for Register-Triggered Reset](../boundary-assertions-reset)*
+*Next: [Boundary Assertions for Register-Triggered Reset](../boundary-assertions-reset) — a register write completing tells you the bus transaction succeeded. It says nothing about whether the reset and clamp pins it triggered actually moved.*

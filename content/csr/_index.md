@@ -39,4 +39,7 @@ This series is about the parts of CSR verification that don't show up in the UVM
 
 {{< cards cols="3" >}}
   {{< card link="/csr/register-callbacks/" title="Register Callbacks in Depth" subtitle="The four pre/post hooks, why they never fire for firmware's writes, and the post_predict hook that does." >}}
+  {{< card link="/csr/sequences-vs-assertions/" title="Sequences vs. Assertions for Register Behavior" subtitle="Which access-type semantics a RAL sequence catches cheaply, and which ones, like a W1C bit racing a hardware set, are a property's job." >}}
+  {{< card link="/csr/register-extensions/" title="Register Transaction Extensions" subtitle="Passing per-call context through a register access to the adapter, and the shared-handle trap that makes forked writes carry the wrong values." >}}
 {{< /cards >}}
+

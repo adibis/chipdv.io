@@ -33,4 +33,5 @@ This series is about the parts of firmware verification that only get hard at sc
 
 {{< cards cols="3" >}}
   {{< card link="/fw/what-survives-outside-simulation/" title="What Survives Outside Simulation" subtitle="The race needs more cycles than simulation can afford, so the same firmware moves to emulation, then silicon. Which checkers make each jump, and why the message-ID scheme does." >}}
+  {{< card link="/fw/block-to-soc-firmware-reuse/" title="Bridging the Register Map Chasm" subtitle="The same firmware binary at block and SoC level: PRINT_REG's address moves into a boot config block, and the core index stays the block's own." >}}
 {{< /cards >}}

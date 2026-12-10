@@ -27,4 +27,6 @@ This series is about that category of problem specifically: not register verific
   {{< card link="/reuse/hierarchical-reset-dispatch/" title="Hierarchical Reset Dispatch: Cold, Warm, Analog, Digital" subtitle="chiplet_env.reset(reset_kind) fans out to sub-environments that don't share the chiplet's vocabulary, and must get analog/digital right on the way down." >}}
   {{< card link="/reuse/reset-dispatch-end-to-end/" title="Reset Dispatch End to End: Virtual Sequence to Per-Core Reset" subtitle="The same reset dispatch three levels deep: from the virtual sequence that triggers it down to a per-core loop that has to make real decisions." >}}
   {{< card link="/reuse/reset-driver-override/" title="Reset Driver Override: vif at Block Level, CSR at SoC Level" subtitle="A block-level chiplet environment drives reset and clamp over the vif. Reused in an SoC, those calls need to go through the real power controller's registers." >}}
+  {{< card link="/reuse/boundary-assertions-reset/" title="Boundary Assertions for Register-Triggered Reset" subtitle="A register write completing says nothing about the pins it was meant to move. Properties bound to the DUT's own write strobe check every write." >}}
 {{< /cards >}}
+
