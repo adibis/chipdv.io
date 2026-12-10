@@ -1,0 +1,194 @@
+title: "Two sequences sharing one index register"
+diagram: csr/flow-indirect-race
+play: "Play the two sequences"
+description: >-
+  Two sequences that start together, one writing trim entry 47 and one
+  reading entry 12, as a sequence diagram: the register model, sequence
+  A, the trim table and sequence B as lifelines. Done by hand, every bus
+  access lands correctly but the model records A's write against entry
+  12, and a later check on entry 47 fails against correct hardware.
+  Through the entry frontdoors, the hardware and the model agree.
+steps:
+  - scene: "Two calls by hand"
+    role: "Sequences A and B"
+    caption: >-
+      Two sequences start at the same simulation time. A writes `'h3A02`
+      to entry 47; B reads entry 12, which holds `'h0115`. Each makes two
+      register calls, index then data, back to back. A's
+      `trim_idx.write(47)` takes `trim_idx`'s lock, sets its desired value
+      to 47 and goes out on the bus.
+    lit: [arrow-ir-a-idx]
+    travel: arrow-ir-a-idx
+    token: "index 47"
+    state:
+      label: "model and hardware"
+      fields:
+        - [trim_idx lock, "A"]
+        - ["index, model desired", "47"]
+        - ["index, DUT", "0"]
+        - ["entry 47, DUT / mirror", "'h0000 / 'h0000"]
+        - ["entry 12, DUT / mirror", "'h0115 / 'h0115"]
+
+  - caption: >-
+      B's `trim_idx.write(12)` starts in the same time step and waits.
+      The lock is a semaphore inside the register, not the sequencer's
+      `lock()`, and a call holds it only until that one call returns.
+    lit: [block-ir-b-wait]
+    state:
+      label: "model and hardware"
+      fields:
+        - [trim_idx lock, "A, B waiting"]
+        - ["index, model desired", "47"]
+        - ["index, DUT", "0"]
+        - ["entry 47, DUT / mirror", "'h0000 / 'h0000"]
+        - ["entry 12, DUT / mirror", "'h0115 / 'h0115"]
+
+  - caption: >-
+      A's index write completes and the hardware's index holds 47. A's
+      call releases the lock and returns. Its data write is a separate
+      call, and nothing holds the index for it in between.
+    lit: [block-ir-dut47]
+    state:
+      label: "model and hardware"
+      fields:
+        - [trim_idx lock, "free, B waiting"]
+        - ["index, model desired", "47"]
+        - ["index, DUT", "47"]
+        - ["entry 47, DUT / mirror", "'h0000 / 'h0000"]
+        - ["entry 12, DUT / mirror", "'h0115 / 'h0115"]
+
+  - caption: >-
+      A calls `trim_data.write('h3A02)` straight away, before the
+      simulator runs B's waking call, so A's data request is the first
+      one queued at the sequencer.
+    lit: [block-ir-a-queued]
+    state:
+      label: "model and hardware"
+      fields:
+        - [trim_idx lock, "free, B waking"]
+        - ["index, model desired", "47"]
+        - ["index, DUT", "47"]
+        - ["entry 47, DUT / mirror", "'h0000 / 'h0000"]
+        - ["entry 12, DUT / mirror", "'h0115 / 'h0115"]
+
+  - scene: "The model moves first"
+    role: "Register model"
+    predict: >-
+      A's data write will go out with the right index. Which entry's
+      mirror will it update?
+    caption: >-
+      Still in the same time step, B's call gets the lock. `write()`
+      sets the register's desired value as soon as it has the lock,
+      before anything goes on the bus, so the model's `trim_idx` now says
+      12 while the hardware still holds 47. B's index request queues
+      behind A's data request, and the sequencer's default FIFO
+      arbitration grants A's first.
+    lit: [block-ir-b-lock, block-ir-m-idx12]
+    state:
+      label: "model and hardware"
+      fields:
+        - [trim_idx lock, "B"]
+        - ["index, model desired", "12"]
+        - ["index, DUT", "47"]
+        - ["entry 47, DUT / mirror", "'h0000 / 'h0000"]
+        - ["entry 12, DUT / mirror", "'h0115 / 'h0115"]
+
+  - caption: >-
+      A's data write goes out and lands in entry 47. The bus order is
+      right, index 47 then the data, so the hardware is right too. Then the model predicts it, and `trim_data` picks the entry
+      from `trim_idx`'s desired value, which is 12. Entry 12's mirror
+      becomes `'h3A02`; entry 47's stays at `'h0000`.
+    lit: [arrow-ir-a-data, block-ir-dut-wr, block-ir-m-wrong]
+    travel: arrow-ir-a-data
+    token: "'h3A02"
+    state:
+      label: "model and hardware"
+      fields:
+        - [trim_idx lock, "B"]
+        - ["index, model desired", "12"]
+        - ["index, DUT", "47"]
+        - ["entry 47, DUT / mirror", "'h3A02 / 'h0000 (wrong)"]
+        - ["entry 12, DUT / mirror", "'h0115 / 'h3A02 (wrong)"]
+
+  - caption: >-
+      B's index write and data read go out, and B reads `'h0115`, the
+      right value. The read is predicted into entry 12 as well, which
+      happens to repair its mirror. Every bus access was correct, and
+      nothing has failed.
+    lit: [arrow-ir-b]
+    travel: arrow-ir-b
+    token: "index 12, read"
+    state:
+      label: "model and hardware"
+      fields:
+        - [trim_idx lock, "free"]
+        - ["index, model desired", "12"]
+        - ["index, DUT", "12"]
+        - ["entry 47, DUT / mirror", "'h3A02 / 'h0000 (wrong)"]
+        - ["entry 12, DUT / mirror", "'h0115 / 'h0115"]
+
+  - caption: >-
+      Later, a `mirror(UVM_CHECK)` on entry 47 reads `'h3A02` and compares
+      it with the mirror's `'h0000`. The result is a `UVM_ERROR` naming
+      `trim_entry_47`: the report blames the hardware, which is the one
+      part that worked. `mirror()` compares against the value it saved before
+      reading, and the read itself has already updated the mirror, so the
+      error is reported once and the model is quietly back in step.
+    lit: [block-ir-m-err]
+    state:
+      label: "model and hardware"
+      fields:
+        - ["entry 47, DUT / mirror", "'h3A02 / 'h3A02 (after the check)"]
+        - [mirror(UVM_CHECK) reports, "UVM_ERROR (status UVM_IS_OK)"]
+
+  - scene: "Through the entry frontdoors"
+    role: "Entry frontdoors"
+    caption: >-
+      Back to the same starting values and timing, but A calls `trim_entry[47].write()` and B
+      calls `trim_entry[12].read()`. The entry's frontdoor takes the locks
+      on both `trim_idx` and `trim_data` before it writes the index, and
+      holds them until the data access completes.
+    lit: [block-ir-fix-a]
+    state:
+      label: "model and hardware"
+      fresh: true
+      fields:
+        - ["trim_idx + trim_data locks", "A"]
+        - ["entry 47, DUT / mirror", "'h0000 / 'h0000"]
+        - ["entry 12, DUT / mirror", "'h0115 / 'h0115"]
+
+  - caption: >-
+      B's frontdoor needs the same two locks, so it waits for A's whole
+      access, not just its first call. No other `write()`, `read()` or
+      frontdoor access can move the index, in the hardware or in the
+      model, until A's data access completes, which with auto-prediction
+      includes predicting it.
+    lit: [block-ir-fix-b]
+    state:
+      label: "model and hardware"
+      fields:
+        - ["trim_idx + trim_data locks", "A, B waiting"]
+        - ["entry 47, DUT / mirror", "'h0000 / 'h0000"]
+        - ["entry 12, DUT / mirror", "'h0115 / 'h0115"]
+
+  - caption: >-
+      A's index and data writes go out back to back, then B's index write
+      and read. Entry 47 holds `'h3A02` and B reads `'h0115` from entry
+      12.
+    lit: [block-ir-fix-dut]
+    state:
+      label: "model and hardware"
+      fields:
+        - ["trim_idx + trim_data locks", "free"]
+        - ["entry 47, DUT / mirror", "'h3A02 / 'h3A02"]
+        - ["entry 12, DUT / mirror", "'h0115 / 'h0115"]
+
+  - caption: >-
+      Both mirrors match the hardware, so a `mirror(UVM_CHECK)` on either
+      entry passes.
+    lit: [block-ir-fix-m]
+    state:
+      label: "model and hardware"
+      fields:
+        - ["entry 47, DUT / mirror", "'h3A02 / 'h3A02"]
+        - ["entry 12, DUT / mirror", "'h0115 / 'h0115"]

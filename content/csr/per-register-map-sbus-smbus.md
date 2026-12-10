@@ -6,6 +6,7 @@ publishDate: 2026-12-18
 draft: false
 description: "Some registers sit behind a second, sparser, narrower bus. A sparse map, with a per-register frontdoor where the device needs one, fits; a full second map doesn't."
 prev: /csr/regmap-reuse
+next: /csr/indirect-register-access
 ---
 
 [Reg Map Reuse: One Model, Every Integration Level](../regmap-reuse) covers the clean case: a block reachable through two physical interfaces, both addressing the full register set, differing only in protocol. Real SoCs have a messier variant of the same problem. A side-channel bus, SMBus for out-of-band power and thermal management, a vendor's internal sideband for configuration and debug, sometimes a sideband for firmware bring-up before the main fabric is even trained, often reaches only a couple of registers out of the block's full set, and reaches them at a different width than the main bus does. SMBus moves a byte or a 16-bit word per transaction unless the device implements block transfers, so a 32-bit register on the main AXI fabric often shows up on SMBus as four byte-wide command codes. `add_submap()` from [Reg Map Reuse: One Model, Every Integration Level](../regmap-reuse) assumes both sides describe the same register set over the same kind of bus. Neither assumption holds here.
@@ -99,4 +100,4 @@ This is more adapter work than the clean multi-interface case in [Reg Map Reuse:
 
 ---
 
-*Next: Indirect Registers: When the Address Space Runs Out of Room*
+*Next: [Indirect Registers: When the Address Space Runs Out of Room](../indirect-register-access)*
