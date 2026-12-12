@@ -6,6 +6,7 @@ publishDate: 2026-11-27
 draft: false
 description: "A register write completing tells you the bus transaction succeeded. It says nothing about whether the reset and clamp pins it triggered actually moved."
 prev: /reuse/reset-driver-override
+next: /reuse/reset-best-practices
 ---
 
 `csr_reset_driver` from [the driver-override article](../reset-driver-override) issues a register write and returns once the bus transaction completes. `status == UVM_IS_OK` proves the write landed. It proves nothing about what happens after: whether the power controller's RTL actually asserts the chiplet's reset and clamp pins, whether it does so inside whatever timing window the reset specification requires, or, just as important, whether a warm reset write leaves the analog domain's reset line alone the way [Hierarchical Reset Dispatch: Cold, Warm, Analog, Digital](../hierarchical-reset-dispatch) assumed it would. That gap, between "the register write succeeded" and "the physical effect the write was supposed to cause actually happened correctly," is exactly the sequences-versus-assertions boundary [Sequences vs. Assertions for Register Behavior](/csr/sequences-vs-assertions) draws, and register-triggered reset is one of the clearest real instances of it.
@@ -72,4 +73,4 @@ These properties are what make [the driver-override article](../reset-driver-ove
 
 ---
 
-*Next: Reset Best Practices, Block to Chiplet to SoC*
+*Next: [Reset Best Practices, Block to Chiplet to SoC](../reset-best-practices)*

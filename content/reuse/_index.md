@@ -30,3 +30,8 @@ This series is about that category of problem specifically: not register verific
   {{< card link="/reuse/boundary-assertions-reset/" title="Boundary Assertions for Register-Triggered Reset" subtitle="A register write completing says nothing about the pins it was meant to move. Properties bound to the DUT's own write strobe check every write." >}}
 {{< /cards >}}
 
+## The reference version
+
+{{< cards cols="3" >}}
+  {{< card link="/reuse/reset-best-practices/" title="Reset Best Practices: Block to Chiplet to SoC" subtitle="What to get right at each level, in the order the decisions need to be made, before anyone knows the block will be reused." >}}
+{{< /cards >}}
