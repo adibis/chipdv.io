@@ -6,6 +6,7 @@ publishDate: 2026-12-04
 draft: false
 description: "The same firmware image that worked at IP level either fails to build or writes to the wrong address once the block moves into a subsystem and then a full SoC."
 prev: /fw/what-survives-outside-simulation
+next: /fw/firmware-code-coverage
 ---
 
 An IP-level testbench has `PRINT_REG` sitting at a flat, convenient address, one core, `HART_ID` always zero, firmware built once and validated against that exact map. The same block moves into a subsystem, and then a full SoC, and the address that was a compile-time constant is now wrong: the physical location moved because it has to share a global memory map with forty other blocks, the core count grew from one to eight, and this block's "core 0" is now logical core five in the SoC's own numbering. The firmware image that passed every IP-level test either fails to build against the new constants or, worse, builds fine and silently writes to whatever now lives at the old address, because nothing forced a rebuild against reality.
@@ -57,4 +58,4 @@ An extra boot stage ahead of this block's firmware, a first-stage secure bootloa
 
 ---
 
-*Next: What Coverage Even Means for Firmware on RTL — closing the series on completeness instead of debug.*
+*Next: [What Coverage Even Means for Firmware on RTL](../firmware-code-coverage) — closing the series on completeness instead of debug.*
