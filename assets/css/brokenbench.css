@@ -2,8 +2,8 @@
    The editor theme sets the --ed-* variables on .bb; the editor, its output,
    the solution diff and support files all draw from them. */
 .bb {
-  display: grid; grid-template-columns: minmax(320px, 2fr) 3fr;
-  max-width: 1600px; margin: 0 auto; min-height: calc(100vh - 8rem);
+  display: grid; grid-template-columns: minmax(20rem, 2fr) 3fr;
+  max-width: 100rem; margin: 0 auto; min-height: calc(100vh - 8rem);
   --bb-rule: #e5e5e5; --bb-muted: #737373; --bb-panel: #f5f5f5;
   /* Code text everywhere on the page: the editor, diffs, files and run output. */
   --bb-code-scale: 1.25; --bb-code-weight: 500;

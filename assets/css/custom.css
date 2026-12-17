@@ -1,3 +1,9 @@
+/* Nothing in the layout grows past a laptop's width on its own, so a large
+   monitor would show a narrow column of small text. Every size here is in rem,
+   so growing the root font grows the page as a whole and keeps its line
+   lengths. 100% at 1536px and below, 175% at most. */
+html { font-size: clamp(100%, calc(100% + (100vw - 1536px) * .0052), 175%); }
+
 /* ── Fonts ───────────────────────────────────────────────── */
 :root {
   --font-sans: 'Alegreya', Georgia, 'Times New Roman', serif;
@@ -385,8 +391,8 @@ nav button {
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
 }
 .chipdv-series-badge {
-  width: 28px;
-  height: 28px;
+  width: 1.75rem;
+  height: 1.75rem;
   border-radius: 0.4rem;
   display: flex;
   align-items: center;
@@ -494,7 +500,7 @@ nav button {
 .chipdv-project-hero-desc {
   font: 400 1rem/1.6 var(--font-sans);
   color: #525252;
-  max-width: 640px;
+  max-width: 40rem;
   margin: 0.75rem 0 0;
 }
 .dark .chipdv-project-hero-desc {
@@ -590,7 +596,7 @@ nav button {
   transform: translateX(-50%);
 }
 .chipdv-subscribe-bar {
-  max-width: 1400px;
+  max-width: 87.5rem;
   margin: 0 auto;
   padding: 1.6rem 3rem;
   border-top: 1px solid #e5e7eb;
@@ -626,7 +632,7 @@ nav button {
   flex-wrap: wrap;
 }
 .chipdv-subscribe-input {
-  width: 230px;
+  width: 14.375rem;
   max-width: 60vw;
   height: 2.4rem;
   border: 1px solid #d4d4d4;
