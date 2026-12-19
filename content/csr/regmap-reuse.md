@@ -6,6 +6,7 @@ publishDate: 2026-12-08
 draft: false
 description: "A register model built once at block level, reachable through different physical paths at subsystem and SoC integration, without rewriting a single sequence."
 prev: /csr/register-extensions
+next: /csr/per-register-map-sbus-smbus
 ---
 
 A register model gets written once, against a block-level environment, by whoever owns that block. By the time it's integrated into a subsystem, and again into a full SoC, it's typically reachable through a different physical path than it was at the block level: a different bus, a different base address, sometimes a completely different bridge sitting in front of it. The naive response is to maintain a second copy of the register model per integration level, or worse, a second set of sequences. Neither is necessary. `uvm_reg_map` exists specifically to decouple "what the registers are" from "how you currently reach them," and using it properly means the same sequences written at block level keep working, unmodified, at every level above it.
@@ -128,4 +129,4 @@ None of these are RAL limitations. They're the same discipline [RAL Generation i
 
 ---
 
-*Next: The Per-Register Map Trick for SBUS/SMBus Access*
+*Next: [The Per-Register Map Trick for SBUS/SMBus Access](../per-register-map-sbus-smbus)*

@@ -47,4 +47,5 @@ This series is about the parts of CSR verification that don't show up in the UVM
 
 {{< cards cols="3" >}}
   {{< card link="/csr/regmap-reuse/" title="Reg Map Reuse: One Model, Every Integration Level" subtitle="One register model and one set of sequences from block to SoC: multiple maps, add_submap(), and per-instance reset values." >}}
+  {{< card link="/csr/per-register-map-sbus-smbus/" title="The Per-Register Map Trick for SBUS/SMBus Access" subtitle="A sparse map for a narrower side-channel bus, who splits a 32-bit register into bytes, and a per-register frontdoor when the device wants one transfer." >}}
 {{< /cards >}}
