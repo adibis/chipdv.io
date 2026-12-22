@@ -219,6 +219,6 @@
 {{- end }}
 <script type="application/json" id="bb-data">{{ dict
   "slug" $ex.slug "digest" $ex.digest "code" $ex.code "solution" ($ex.solution | default "")
-  "api" (site.Params.brokenbench.api | default "") "next" $nextURL "browser" $browser
+  "api" (site.Params.brokenbench.api | default "") "next" $nextURL "browser" $browser "difficulty" ($ex.difficulty | default 0)
   | jsonify | safeJS }}</script>
 {{ end }}

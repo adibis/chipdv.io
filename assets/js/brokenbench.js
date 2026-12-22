@@ -12,7 +12,7 @@
   // Usage events for the site's analytics; a no-op when it isn't loaded.
   const event = (name, params) => {
     if (typeof window.gtag === "function") {
-      window.gtag("event", name, { exercise: data.slug, track: trackId, ...params });
+      window.gtag("event", name, { exercise: data.slug, track: trackId, ...(data.difficulty ? { difficulty: data.difficulty } : {}), ...params });
     }
   };
 
@@ -416,6 +416,14 @@
     return { status: passed ? "pass" : "fail", seconds, output };
   }
 
+  // Where the code being run came from, so that a pass on the loaded
+  // solution is not counted as a reader's own.
+  const codeFrom = () => {
+    const code = editor.getValue();
+    return code === data.code ? "starter" : data.solution && code === data.solution ? "solution" : "own";
+  };
+  const runEvent = (params) => event("bb_run", { code_from: codeFrom(), ...params });
+
   async function run() {
     if (busy || runBtn.disabled) return;
     if (onMachine() && !(await checkLocal())) return;
@@ -439,7 +447,7 @@
         body = await readStream(r, progress.stage);
         if (!body) {
           progress.stop();
-          event("bb_run", { status: "dropped" });
+          runEvent({ status: "dropped" });
           return show("error", "The runner stopped answering before the result. Run again to retry.", "");
         }
       } else {
@@ -447,19 +455,19 @@
       }
       progress.stop();
       if (!r.ok) {
-        event("bb_run", { status: r.status === 429 ? "refused" : "error" });
+        runEvent({ status: r.status === 429 ? "refused" : "error" });
         return show("error", body.error || `The runner answered ${r.status}.`, "");
       }
       report(body, onMachine() ? "local" : "server");
     } catch (e) {
       progress.stop();
       if (inBrowser()) {
-        event("bb_run", { status: "error", where: "browser" });
+        runEvent({ status: "error", where: "browser" });
         const fallback = whereSelect.querySelector("[value=server]").disabled ? "" : ` Choose "Run on chipdv.io" to use the server instead.`;
         show("error", `The simulator in this browser failed: ${e.message}.${fallback}`, "");
         return;
       }
-      event("bb_run", { status: "unreachable" });
+      runEvent({ status: "unreachable" });
       if (onMachine()) checkLocal();
       else show("error", `Can't reach the runner at ${api()}.`, "");
     } finally {
@@ -471,11 +479,24 @@
 
   // Shows a run's result, from whichever place built it.
   function report(body, where) {
-    event("bb_run", { status: body.status, seconds: body.seconds, cached: !!body.cached, where });
+    runEvent({ status: body.status, seconds: body.seconds, cached: !!body.cached, where });
     const head = document.createDocumentFragment();
     head.append(`${labels[body.status] || body.status} · ${body.cached ? "prebuilt result" : body.seconds + " s"}${where === "browser" ? " in this browser" : ""}`);
     if (body.status === "pass") {
-      if (!solved.has(data.slug)) event("bb_solved", { seconds: body.seconds });
+      // Counted once per source in this browser: a reader who passes on the
+      // loaded solution and later on their own code solved it themselves.
+      const from = codeFrom();
+      const countedKey = "bb:solved-counted";
+      // Solves from before sources were told apart were counted already,
+      // as the reader's own.
+      let counted;
+      try { counted = new Set(JSON.parse(store.get(countedKey) || "null") || [...solved].map((slug) => slug + " own")); } catch (e) { counted = new Set(); }
+      const key = data.slug + " " + from;
+      if (!counted.has(key)) {
+        event("bb_solved", { seconds: body.seconds, code_from: from });
+        counted.add(key);
+        store.set(countedKey, JSON.stringify([...counted]));
+      }
       solved.add(data.slug);
       store.set(solvedKey, JSON.stringify([...solved]));
       markSolved();
